@@ -8,6 +8,26 @@ if (empty($_COOKIE['noEmpleadoL'])) {
 $empleadosAdmin = [276, 403, 569, 523, 183];
 $esAdmin = isset($_COOKIE['noEmpleadoL']) && in_array($_COOKIE['noEmpleadoL'], $empleadosAdmin);
 
+// "Ver messbook como otra persona" (BI; includes/vista_como.php). Con el modo
+// activo las cookies YA son las de la otra persona, así que todo lo de abajo
+// sale como ella lo ve. Aquí sólo se pinta el letrero y se apagan los pop-ups
+// que la harían aceptar o "ver" algo (avisos, contraseña de fábrica,
+// cumpleaños). Los avisos además quedan en solo lectura en acciones_avisos.php.
+require_once __DIR__ . '/includes/vista_como.php';
+$vistaComo   = false;
+// Botón "Ver messbook como esta persona" del Directorio: va con quien está
+// viendo DE VERDAD, así que sigue saliendo mientras ya ves como alguien más
+// (se brinca de una persona a otra). acciones_vista_como.php lo revisa otra vez.
+$vcReal      = vcNoEmpleadoReal();
+$puedeVerComo = false;
+try {
+    $vistaComo    = vcModoActivo($conn);
+    $puedeVerComo = vcPuedeUsar($conn, $vcReal);
+} catch (Throwable $e) {
+    // Sin el letrero el inicio sigue sirviendo: no se tumba por esto.
+    error_log('inicio.php vista_como: ' . $e->getMessage());
+}
+
 // MessbookID: terminado pero todavía NO liberado. En false no se dibuja el dato
 // en la tarjeta de perfil, ni el lápiz, ni el modal, y tampoco se le pide al
 // servidor. Los endpoints de acciones_inicio.php se quedan como están (nadie los
@@ -188,7 +208,8 @@ if ($tieneAlbum) {
 require_once __DIR__ . '/includes/avisos.php';
 $puedeCrearAviso = false;
 try {
-    $puedeCrearAviso = avPermiso($conn, (string)$_COOKIE['noEmpleadoL'])['crear'];
+    // Viendo como otra persona no se publica a su nombre (acciones_avisos.php lo rechaza igual).
+    $puedeCrearAviso = !$vistaComo && avPermiso($conn, (string)$_COOKIE['noEmpleadoL'])['crear'];
 } catch (Throwable $e) {
     // Sin el botón la pestaña sigue sirviendo: no se tumba el inicio por esto.
     error_log('inicio.php avisos: ' . $e->getMessage());
@@ -325,8 +346,9 @@ if (!empty($_COOKIE['noEmpleadoL'])) {
 // volver a entrar sí reaparece, porque logout.php borra PHPSESSID (la cookie no
 // es HttpOnly) y además muere al cerrar el navegador, así que el siguiente
 // acceso arranca con una sesión nueva.
+// Viendo como otra persona no sale, ni se marca: la sesión de PHP es la de BI.
 $mostrarAvisoPwd = false;
-if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
+if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
     $mostrarAvisoPwd = true;
     $_SESSION['avisoPwdMostrado'] = true;
 }
@@ -356,6 +378,60 @@ if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
      apague el fondo claro que ese footer tapaba, sin afectar a inicio2,
      inicioOld ni inicio_res, que comparten la hoja y sí lo conservan. -->
 <body id="page-top" class="theme-light sin-footer">
+    <?php if ($vistaComo): ?>
+    <!-- "Ver messbook como otra persona" (includes/vista_como.php). Pestaña flotante
+         en el borde derecho; el ícono la abre y la pliega. Estilo en
+         css/loginMaster.css (.vista-como-barra). -->
+    <div id="vistaComoBarra" class="vista-como-barra" role="status">
+        <button type="button" id="vistaComoIcono" class="vista-como-barra__icono"
+                aria-expanded="true" aria-controls="vistaComoPanel" title="Ocultar">
+            <i class="fas fa-user-secret" aria-hidden="true"></i>
+            <span class="sr-only">Viendo messbook como otra persona</span>
+        </button>
+        <div id="vistaComoPanel" class="vista-como-barra__panel">
+            <span>
+                Estás viendo messbook como
+                <b><?php echo htmlspecialchars((string)($_COOKIE['nombredelusuarioL'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></b>
+                (No. <?php echo htmlspecialchars((string)($_COOKIE['noEmpleadoL'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>).
+                Lo que hagas, aquí y en los sistemas a los que entres, queda a su nombre.
+            </span>
+            <button type="button" id="vistaComoVolver" class="btn btn-sm btn-dark">
+                <i class="fas fa-undo-alt mr-1" aria-hidden="true"></i>Volver a mi usuario
+            </button>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var barra = document.getElementById('vistaComoBarra');
+            var icono = document.getElementById('vistaComoIcono');
+            // Si se dejó plegada, se queda así al recargar. Al entrar como
+            // otra persona, js/vista_como.js borra la marca y sale abierta.
+            var CLAVE = 'vcBarraPlegada';
+
+            function plegar(si) {
+                barra.classList.toggle('plegada', si);
+                icono.setAttribute('aria-expanded', si ? 'false' : 'true');
+                icono.title = si ? 'Viendo como otra persona: clic para ver más' : 'Ocultar';
+            }
+
+            // Antes de la primera pintura: plegada desde el inicio, sin animación.
+            try { plegar(localStorage.getItem(CLAVE) === '1'); } catch (e) { plegar(false); }
+
+            icono.addEventListener('click', function () {
+                var si = !barra.classList.contains('plegada');
+                plegar(si);
+                try { localStorage.setItem(CLAVE, si ? '1' : '0'); } catch (e) { /* sin almacenamiento: sólo no se recuerda */ }
+            });
+
+            // vcSalir está en js/vista_como.js (se carga al final); al hacer clic ya existe.
+            document.getElementById('vistaComoVolver').addEventListener('click', function () {
+                var boton = this;
+                boton.disabled = true;
+                vcSalir().then(function (ok) { if (!ok) boton.disabled = false; });
+            });
+        })();
+    </script>
+    <?php endif; ?>
     <div id="wrapper">
         <div id="content-wrapper" class="d-flex flex-column">
             <div id="content">
@@ -1523,6 +1599,13 @@ if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                     </ul>
                 </div>
                 <div class="modal-footer">
+                    <?php if ($puedeVerComo): ?>
+                    <!-- Sólo BI ($puedeVerComo). Lo muestra abrirModalDirectorio, salvo en
+                         tu tarjeta, en la de quien ya estás viendo y en la de los agentes. -->
+                    <button type="button" id="modalDirVerComo" class="btn btn-warning mr-auto" hidden>
+                        <i class="fas fa-user-secret mr-1" aria-hidden="true"></i>Ver messbook como esta persona
+                    </button>
+                    <?php endif; ?>
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
                 </div>
             </div>
@@ -2051,6 +2134,8 @@ if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
     <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/lang/summernote-es-ES.min.js"></script>
     <?php endif; ?>
     <script src="js/avisos.js?v=<?php echo filemtime(__DIR__ . '/js/avisos.js'); ?>"></script>
+    <!-- "Ver messbook como otra persona" (BI): vcEntrar / vcSalir. El servidor revisa el permiso. -->
+    <script src="js/vista_como.js?v=<?php echo filemtime(__DIR__ . '/js/vista_como.js'); ?>"></script>
     <?php if ($puedeTema): ?>
     <!-- Rueda de color de "Colores" (modalTemas.php). Versión fija con su hash: si
          el CDN no responde, js/temas.js usa el selector de color del navegador. -->
@@ -2061,6 +2146,11 @@ if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
     <?php endif; ?>
 
     <script>
+        // Viendo como otra persona (includes/vista_como.php): sin pop-ups ni registros automáticos.
+        var VISTA_COMO = <?php echo $vistaComo ? 'true' : 'false'; ?>;
+        // Quién está viendo de verdad (BI): para no ofrecer "ver como" en su propia tarjeta.
+        var VC_REAL = '<?php echo $vcReal; ?>';
+
         // Variables globales para calendarios (lazy-init en tabs)
         var calendarSalaJuntas = null;
         var calendarVacaciones = null;
@@ -2147,7 +2237,8 @@ if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
             cargarCumpleanos();
             cargarTalla(getCookie('noEmpleadoL'));
             cargarCursosSeleccionados(getCookie('noEmpleadoL'));
-            registrarNotificacionPlaneacion();
+            // Genera notificaciones a nombre de quien entra: viendo como otra persona, no.
+            if (!VISTA_COMO) registrarNotificacionPlaneacion();
             <?php if ($tieneVehiculo): ?>
             cargarVehiculosDocs();
             <?php endif; ?>
@@ -3014,7 +3105,9 @@ if ($passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                     // modal, que se ve una vez. El CSS cuelga de esta clase.
                     $('body').addClass('es-mi-cumple');
 
-                    if (localStorage.getItem('mess_cumple_visto') !== hoy) {
+                    // Viendo como otra persona: el adorno sí (es lo que ella ve),
+                    // el modal no, ni se toca el "visto" de hoy de este navegador.
+                    if (!VISTA_COMO && localStorage.getItem('mess_cumple_visto') !== hoy) {
                         localStorage.setItem('mess_cumple_visto', hoy);
                         $('#cumpleNombre').text(resp.mi_nombre || '');
                         $('#modalCumple').modal('show');
@@ -5894,11 +5987,41 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
             } else {
                 $('#modalDirCorreo').text('—').attr('href', '#');
             }
+
+            // "Ver messbook como esta persona" (sólo existe para BI). No en tu
+            // tarjeta, ni en la de quien ya estás viendo, ni en la de un agente.
+            var noEmpTxt = String(emp.noEmpleado || '');
+            $('#modalDirVerComo')
+                .prop('hidden', esAgente || !noEmpTxt || noEmpTxt === VC_REAL || noEmpTxt === String(getCookie('noEmpleadoL') || ''))
+                .prop('disabled', false)
+                .data({ noemp: noEmpTxt, nombre: emp.nombre || '' });
+
             $('#modalDirectorio').modal('show');
         }
 
         $(document).on('click', '.directorio-card', function () {
             abrirModalDirectorio($(this).data('noemp'));
+        });
+
+        // "Ver messbook como esta persona" (js/vista_como.js). Se confirma antes:
+        // la sesión cambia y lo que se haga queda a su nombre.
+        $(document).on('click', '#modalDirVerComo', function () {
+            var $boton = $(this);
+            var noEmp  = $boton.data('noemp');
+            Swal.fire({
+                icon: 'warning',
+                titleText: '¿Ver messbook como ' + ($boton.data('nombre') || 'esta persona') + '?',
+                text: 'El portal se recarga con su sesión. Lo que hagas, aquí y en los sistemas a los que entres, '
+                    + 'queda a su nombre. Para regresar usa «Volver a mi usuario» en el letrero de arriba.',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, ver como esta persona',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#d39e00'
+            }).then(function (r) {
+                if (!r.isConfirmed) return;
+                $boton.prop('disabled', true);
+                vcEntrar(noEmp).then(function (ok) { if (!ok) $boton.prop('disabled', false); });
+            });
         });
 
         $(document).on('input', '#directorioBuscar', function () {

@@ -31,6 +31,7 @@ ob_start();
 
 require_once __DIR__ . '/includes/avisos.php';
 require_once __DIR__ . '/includes/html_limpio.php';
+require_once __DIR__ . '/includes/vista_como.php';
 
 const AV_TITULO_MAX    = 120;
 const AV_SUBTITULO_MAX = 160;
@@ -178,12 +179,20 @@ try {
     $stmt->close();
 
     $perm = avPermiso($conn, $noEmpleado);
+    $vistaComo = vcModoActivo($conn);
 } catch (Throwable $e) {
     avFallo('No pudimos conectar con los avisos. Inténtalo de nuevo en un momento.', $e);
 }
 if (!$activo) avResponder(false, 'Tu sesión expiró. Vuelve a iniciar sesión.', ['expirada' => true]);
 
 $accion = (string)($_POST['accion'] ?? '');
+
+// Viendo como otra persona (includes/vista_como.php): los avisos quedan en solo
+// lectura. Nada se acepta, publica ni oculta a su nombre. El pop-up ya no sale
+// (js/avisos.js), así que esto es la red de seguridad.
+if ($vistaComo && in_array($accion, ['aceptar', 'guardar', 'ocultar'], true)) {
+    avResponder(false, 'Estás viendo messbook como otra persona: los avisos están en solo lectura.');
+}
 
 
 // ── listar ───────────────────────────────────────────────────────────────────

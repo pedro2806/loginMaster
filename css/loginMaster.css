@@ -3224,3 +3224,56 @@ body.theme-dark .note-editor .note-statusbar { background: var(--card-soft); }
     .rmv-tabla td::before { content: attr(data-l); color: var(--text-muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; text-align: left; }
 }
 .rmv details > summary { cursor: pointer; font-weight: 800; font-size: .95rem; color: var(--text); min-height: 44px; display: flex; align-items: center; gap: .5rem; }
+
+/* ===== "Ver messbook como otra persona" (BI; includes/vista_como.php) =====
+   Pestaña flotante pegada al borde derecho, a media altura, mientras la
+   sesión es la de otra persona. Así no tapa las pestañas de arriba, la
+   hamburguesa ni la pila de notificaciones. El ícono abre y cierra el panel
+   (inicio.php). Plegada, la pestaña se recorre a la derecha hasta que sólo
+   queda el ícono a la vista: se mueve todo junto con translateX(100% - ícono).
+   Va en ámbar y no con los colores de la marca: tiene que notarse que no
+   eres tú. */
+.vista-como-barra {
+    --vc-icono: 44px;
+    position: fixed;
+    top: 50%;
+    right: 0;
+    z-index: 1045;              /* sobre la hamburguesa (1040), bajo los modales (1050) */
+    display: flex;
+    align-items: stretch;
+    max-width: calc(100vw - 16px);
+    transform: translate(0, -50%);
+    transition: transform .25s ease;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .3));
+}
+.vista-como-barra.plegada { transform: translate(calc(100% - var(--vc-icono)), -50%); }
+
+.vista-como-barra__icono {
+    flex: 0 0 var(--vc-icono);
+    min-height: var(--vc-icono);
+    border: 0;
+    border-radius: 10px 0 0 10px;
+    background: #f6c23e;
+    color: #2b2100;
+    font-size: 1.2rem;
+    cursor: pointer;
+}
+.vista-como-barra__icono:hover,
+.vista-como-barra__icono:focus-visible { background: #f4b619; }
+
+.vista-como-barra__panel {
+    width: 300px;
+    max-width: calc(100vw - 16px - var(--vc-icono));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .5rem;
+    padding: .65rem .9rem;
+    background: #f6c23e;
+    color: #2b2100;
+    font-size: .875rem;
+    line-height: 1.35;
+}
+.vista-como-barra__panel b { font-weight: 800; }
+/* Plegada, el panel queda fuera de la pantalla: que tampoco se alcance con Tab. */
+.vista-como-barra.plegada .vista-como-barra__panel { visibility: hidden; transition: visibility 0s .25s; }

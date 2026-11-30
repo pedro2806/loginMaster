@@ -17,7 +17,9 @@ if (!isset($puedeCrearAviso) || !function_exists('avLogosHtml')) return;
 <script>
     // Configuración para js/avisos.js
     window.MB_AVISOS = {
-        puedeCrear: <?php echo $puedeCrearAviso ? 'true' : 'false'; ?>
+        puedeCrear: <?php echo $puedeCrearAviso ? 'true' : 'false'; ?>,
+        // Viendo como otra persona (includes/vista_como.php): sin pop-up "NUEVO AVISO".
+        vistaComo: <?php echo !empty($vistaComo) ? 'true' : 'false'; ?>
     };
 </script>
 

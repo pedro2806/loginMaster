@@ -442,6 +442,8 @@
         });
     }
 
-    // Al entrar a messbook: ¿hay avisos nuevos?
-    $(revisarPendientes);
+    // Al entrar a messbook: ¿hay avisos nuevos? Viendo como otra persona, no:
+    // el pop-up sólo se cierra con "Aceptar" y quedaría aceptado a su nombre
+    // (acciones_avisos.php también lo rechaza). El de la campana sí se abre.
+    $(CFG.vistaComo ? abrirDeUrl : revisarPendientes);
 })();
