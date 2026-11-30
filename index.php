@@ -452,6 +452,10 @@ if ($connTema) $connTema->close();
                         document.cookie = `fotoBI=${encodeURIComponent(data.foto)}; expires=${expires}; SameSite=Lax; path=/Tickets;`;
                     });
 
+                    // Un inicio de sesión normal cierra cualquier "ver como" que se haya quedado
+                    // abierto (includes/vista_como.php). max-age=0 = borrar la cookie.
+                    document.cookie = 'vcOrigenL=; max-age=0; path=/;';
+
                     window.location.href = 'inicio';
                 },    error: function (xhr, status, error) {
                     Swal.fire({
