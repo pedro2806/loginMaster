@@ -72,7 +72,9 @@ const MB_DEPTOS_SUBEN   = [47];       // suben las fotos de un concurso `sube_rr
  * a la que se cierra.
  *
  * Fuera de horario el muro se sigue viendo y cada quien puede borrar las
- * suyas; sólo no se sube.
+ * suyas; sólo no se sube. Excepción: quien administra los álbumes
+ * (mbPuedeAdministrar) sube a cualquiera, a cualquier hora y sin tope
+ * (acciones_album.php, foto_subir; decisión del 2026-12-02).
  */
 const MB_ZONA      = 'America/Mexico_City';
 const MB_VENTANAS  = [['12:00', '15:00'], ['18:00', '06:00']];   // álbum general

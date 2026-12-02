@@ -2547,6 +2547,86 @@ button#btnNotificaciones i.fas {
     pointer-events: none;
 }
 
+/* "Subir a nombre de" (sólo quien administra los álbumes; pintarAutor) */
+.album-autor { margin-bottom: .75rem; }
+.album-autor[hidden] { display: none; }
+.album-autor__nota { display: block; margin-top: .25rem; color: var(--text-muted); }
+
+/* Lote: varias fotos a la vez (sólo quien administra los álbumes; subirLote).
+   Miniaturas chicas, cada una con su ✕, su estado encima y, en el concurso
+   que sube RRHH, el nombre del participante debajo. */
+.album-lote { margin-bottom: 1rem; }
+.album-lote[hidden] { display: none; }
+.album-lote .btn[hidden] { display: none; }   /* .btn-block le pone display: block */
+.album-lote__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem;
+    margin-bottom: .5rem;
+}
+.album-lote__grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+@media (min-width: 480px) { .album-lote__grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 768px) { .album-lote__grid { grid-template-columns: repeat(5, 1fr); } }
+.album-lote__item { position: relative; min-width: 0; }
+.album-lote__img {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--card-soft);
+    color: var(--text-muted);
+}
+.album-lote__img img { width: 100%; height: 100%; object-fit: cover; }
+.album-lote__leyendo { font-size: 1.25rem; }
+.album-lote__quitar {
+    position: absolute;
+    top: .25rem; right: .25rem;
+    width: 1.9rem; height: 1.9rem;
+    font-size: .85rem;
+}
+.album-lote.es-subiendo .album-lote__quitar { display: none; }
+/* Estado sobre la miniatura: subiendo (con %), publicada o con error */
+.album-lote__estado {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    background: rgba(0, 0, 0, .5);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.album-lote__item.es-subiendo .album-lote__estado,
+.album-lote__item.es-ok .album-lote__estado,
+.album-lote__item.es-error .album-lote__estado { display: flex; }
+.album-lote__item.es-ok .album-lote__estado { background: rgba(40, 167, 69, .6); font-size: 1.5rem; }
+.album-lote__item.es-error .album-lote__estado { background: rgba(220, 53, 69, .55); font-size: 1.5rem; }
+.album-lote__nombre { margin-top: .35rem; font-size: .8rem; }
+.album-lote__motivo {
+    display: block;
+    margin-top: .25rem;
+    color: var(--danger, #dc3545);
+    font-size: .72rem;
+    line-height: 1.2;
+}
+.album-lote__motivo[hidden] { display: none; }
+.album-lote__avance { margin-bottom: .75rem; }
+.album-lote__avance[hidden] { display: none; }
+.album-lote__avance .progress-bar { background: var(--accent); transition: width .2s; }
+
 .album-visor__texto {
     max-width: 40rem;
     margin: 0;
