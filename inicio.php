@@ -1410,13 +1410,51 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                                 <?php endif; ?>
                                             </div>
 
-                                            <!-- Subir: toda la caja es el label, para que el dedo tenga dónde caer -->
+                                            <!-- Subir: toda la caja es el label, para que el dedo tenga dónde caer.
+                                                 Quien administra los álbumes elige varias a la vez (lote, abajo). -->
                                             <label class="album-subir" id="albumZona" hidden>
-                                                <input type="file" accept="image/*" id="albumArchivo">
+                                                <input type="file" accept="image/*" id="albumArchivo"<?php echo $adminAlbum ? ' multiple' : ''; ?>>
                                                 <i class="fas fa-cloud-upload-alt"></i>
                                                 <strong id="albumZonaTitulo">Toma o elige una foto</strong>
                                                 <span class="small" id="albumZonaAyuda">Se publica al instante y la ven todos los empleados</span>
                                             </label>
+
+                                            <?php if ($adminAlbum): ?>
+                                            <!-- A nombre de quién (sólo quien administra los álbumes; pintarAutor).
+                                                 Uno para la foto o el lote. El servidor lo vuelve a revisar
+                                                 (foto_subir, `a_nombre_de`). No sale en el concurso que sube
+                                                 RRHH: ahí el participante va en el texto. -->
+                                            <div class="album-autor" id="albumAutor" hidden>
+                                                <label class="small font-weight-bold mb-1" for="albumAutorBuscar"><i class="fas fa-user-edit mr-1"></i>Subir a nombre de</label>
+                                                <input type="text" class="form-control form-control-sm" id="albumAutorBuscar" list="albumAutorLista"
+                                                       placeholder="Tú. Escribe un nombre o número de empleado para cambiarlo" autocomplete="off">
+                                                <datalist id="albumAutorLista"></datalist>
+                                                <small class="album-autor__nota" id="albumAutorNota">Se publican a tu nombre.</small>
+                                            </div>
+
+                                            <!-- Varias fotos a la vez (sólo quien administra los álbumes). Se suben
+                                                 de una en una; las que fallan se quedan con su motivo. -->
+                                            <div class="album-lote" id="albumLote" hidden>
+                                                <div class="album-lote__cabecera">
+                                                    <strong id="albumLoteTitulo"></strong>
+                                                    <span>
+                                                        <button type="button" class="btn btn-link btn-sm" id="albumLoteAgregar"><i class="fas fa-plus mr-1"></i>Agregar más</button>
+                                                        <button type="button" class="btn btn-link btn-sm text-danger" id="albumLoteVaciar"><i class="fas fa-trash-alt mr-1"></i>Descartar todas</button>
+                                                    </span>
+                                                </div>
+                                                <div class="album-lote__grid" id="albumLoteGrid"></div>
+                                                <div class="album-lote__avance" id="albumLoteAvance" hidden>
+                                                    <div class="progress mb-1"><div class="progress-bar" id="albumLoteBarra" role="progressbar" style="width: 0%"></div></div>
+                                                    <small id="albumLoteTexto"></small>
+                                                </div>
+                                                <button class="btn btn-primary btn-block" type="button" id="albumLotePublicar">
+                                                    <i class="fas fa-paper-plane"></i> <span>Publicar fotos</span>
+                                                </button>
+                                                <button class="btn btn-outline-danger btn-block" type="button" id="albumLoteDetener" hidden>
+                                                    <i class="fas fa-stop"></i> <span>Detener</span>
+                                                </button>
+                                            </div>
+                                            <?php endif; ?>
 
                                             <!-- Vista previa antes de publicar -->
                                             <div class="album-previa-caja" id="albumPrevia" hidden>
@@ -6090,7 +6128,12 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
         // que le quedan, si ya subió su foto) y sus periodos; null en los demás.
         // `fase`: la de su votación la última vez que se pintó (pintarConcurso).
         // `pendiente`: álbum que pidió abrir Mi Espacio antes de tener portadas.
-        var fotos = { album: null, actual: null, albumes: {}, ids: {}, masNueva: null, masVieja: null, blob: null, previaUrl: null, sondeo: null, visor: null, cargadas: false, pidiendo: false, abierto: false, concurso: null, fase: null, pendiente: null, votando: false };
+        // `lote`: las fotos elegidas de una vez por quien administra los álbumes
+        // (subirLote), cada una { k, archivo, mini, texto, estado, motivo, el }.
+        // `loteSubiendo` / `loteDetener`: la subida en curso y si se pidió parar.
+        // `loteMinis`: hay una miniatura haciéndose (se hacen de una en una).
+        var fotos = { album: null, actual: null, albumes: {}, ids: {}, masNueva: null, masVieja: null, blob: null, previaUrl: null, sondeo: null, visor: null, cargadas: false, pidiendo: false, abierto: false, concurso: null, fase: null, pendiente: null, votando: false,
+                      lote: [], loteSec: 0, loteSubiendo: false, loteDetener: false, loteMinis: false };
 
         // Los álbumes que todavía reciben fotos, con sus ventanas. En cada
         // momento a lo más uno está abierto (albumActivo): a ése sube el botón
@@ -6100,6 +6143,16 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
         // Ranking de los concursos: BI y RRHH (mbPuedeVerRanking). El servidor
         // lo vuelve a revisar en la acción `ranking`.
         var VER_RANKING = <?php echo $verRanking ? 'true' : 'false'; ?>;
+
+        // Quien administra los álbumes (mbPuedeAdministrar) sube a cualquier
+        // álbum, a cualquier hora, sin tope, varias a la vez y a nombre de otra
+        // persona (decisión del 2026-12-02). El servidor lo vuelve a revisar en
+        // foto_subir; aquí sólo se enseña la caja.
+        var ADMIN_SUBE = <?php echo $adminAlbum ? 'true' : 'false'; ?>;
+        var MI_NO      = <?php echo json_encode(isset($noEmpAlb) ? (string)$noEmpAlb : '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS); ?>;
+        // "Subir a nombre de": etiqueta del datalist → { no, nombre }. null hasta
+        // que se pide la lista (cargarPersonas), la del Directorio.
+        var personas = null;
 
         /* ── Horario de subida ──────────────────────────────────────────────
            Las ventanas llegan del servidor como pares [inicio, fin) en segundos
@@ -6192,8 +6245,11 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
             var e = fotos.actual ? estadoSubida(fotos.actual) : null;
             var listo = !!e && fotos.cargadas;
             var concurso = concursoAbierto();
-            // Concurso: 1 foto por persona. Si ya subió la suya, no hay caja.
-            var participa = !!(concurso && concurso.mi_foto);
+            // Quien administra sube siempre: foto_subir no le revisa horario ni topes.
+            var abierta = !!e && (e.abierta || ADMIN_SUBE);
+            // Concurso: 1 foto por persona. Si ya subió la suya, no hay caja
+            // (a quien administra no le aplica a su nombre).
+            var participa = !ADMIN_SUBE && !!(concurso && concurso.mi_foto);
             // Si éste no recibe pero otro sí, se manda para allá (y se dice
             // cuándo abre éste, p. ej. el álbum del evento antes de su día).
             // El concurso no: recibe aparte.
@@ -6203,10 +6259,12 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
             if (participa && e && e.abierta) {
                 texto = 'Ya participas con tu foto.' + (votacionEmpezo(concurso) ? '' : ' Si quieres cambiarla, ábrela y bórrala antes de que abra la votación.');
             }
-            $id('albumZona').hidden = !(listo && e.abierta && !fotos.blob && !participa);
+            if (ADMIN_SUBE && texto) texto += ' Tú puedes subir a cualquier hora porque administras los álbumes.';
+            $id('albumZona').hidden = !(listo && abierta && !fotos.blob && !fotos.lote.length && !participa);
             $id('albumHorario').hidden = !listo;
             $id('albumHorario').textContent = listo ? texto : '';
-            $id('albumHorario').classList.toggle('es-abierta', listo && e.abierta && !participa);
+            $id('albumHorario').classList.toggle('es-abierta', listo && abierta && !participa);
+            pintarAutor();
 
             Array.prototype.forEach.call($id('albumPortadas').querySelectorAll('[data-album]'), function (b) {
                 b.classList.toggle('es-activa', !!activo && String(activo.id) === b.dataset.album);
@@ -6332,6 +6390,9 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
         function abrirAlbum(a) {
             if (!a) return;
             aviso('', '');
+            // El lote y el "a nombre de" son del álbum anterior.
+            limpiarLote();
+            if ($id('albumAutorBuscar')) $id('albumAutorBuscar').value = '';
             reiniciarMuro();
             fotos.album = a.id;
             fotos.actual = a;
@@ -6344,12 +6405,24 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
             // Concurso que sube RRHH: una foto por participante, con su nombre
             // en el texto (el servidor no la acepta sin él).
             var deRrhh = !!(a.concurso && a.concurso.rrhh);
-            $id('albumZonaTitulo').textContent = deRrhh ? 'Sube la foto de un participante' : (a.concurso ? 'Sube tu foto para el concurso' : 'Toma o elige una foto');
-            $id('albumZonaAyuda').textContent  = deRrhh
-                ? 'Una foto por participante o equipo. Se publica al instante y la ven todos los empleados'
+            // Quien administra elige varias a la vez (ADMIN_SUBE, lote).
+            var varias = ADMIN_SUBE;
+            $id('albumZonaTitulo').textContent = deRrhh
+                ? (varias ? 'Sube las fotos de los participantes' : 'Sube la foto de un participante')
                 : (a.concurso
-                    ? 'Una foto por persona. Se publica al instante y la ven todos los empleados'
-                    : 'Se publica al instante y la ven todos los empleados');
+                    ? (varias ? 'Sube fotos al concurso' : 'Sube tu foto para el concurso')
+                    : (varias ? 'Toma o elige fotos' : 'Toma o elige una foto'));
+            $id('albumZonaAyuda').textContent  = varias
+                ? (deRrhh
+                    ? 'Puedes elegir varias: cada una lleva el nombre de su participante o equipo'
+                    : (a.concurso
+                        ? 'Puedes elegir varias. A tu nombre no tienen límite; a nombre de otra persona, una por persona'
+                        : 'Puedes elegir varias a la vez. Se publican al instante y las ven todos los empleados'))
+                : (deRrhh
+                    ? 'Una foto por participante o equipo. Se publica al instante y la ven todos los empleados'
+                    : (a.concurso
+                        ? 'Una foto por persona. Se publica al instante y la ven todos los empleados'
+                        : 'Se publica al instante y la ven todos los empleados'));
             $id('albumTexto').placeholder = deRrhh ? 'Nombre del participante o del equipo (obligatorio)' : 'Escribe algo sobre tu foto (opcional)';
             $id('albumLista').hidden = true;
             $id('albumDetalle').hidden = false;
@@ -6357,6 +6430,7 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
         }
 
         function volverALista() {
+            limpiarLote();
             reiniciarMuro();
             fotos.album = null;
             fotos.actual = null;
@@ -6388,7 +6462,7 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
             var b = e.target.closest('[data-album]');
             if (b) abrirAlbum(fotos.albumes[b.dataset.album]);
         });
-        $id('albumVolver').addEventListener('click', volverALista);
+        $id('albumVolver').addEventListener('click', function () { if (dejarLote()) volverALista(); });
 
         // Botón de la tarjeta de usuario (sólo se ve si algún álbum recibe
         // fotos): abre el álbum activo y el selector de foto en el MISMO toque.
@@ -6401,7 +6475,10 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
                 if (!a) { pintarSubida(); return; }
                 // Si ese álbum ya está abierto no se reinicia: se perdería la
                 // vista previa o la página de fotos ya cargadas.
-                if (fotos.album !== a.id) abrirAlbum(fotos.albumes[a.id] || a);
+                if (fotos.album !== a.id) {
+                    if (!dejarLote()) return;
+                    abrirAlbum(fotos.albumes[a.id] || a);
+                }
                 $('#tabAlbum-tab').tab('show');
                 // En móvil el perfil va encima de las pestañas: bajar a ellas.
                 $id('mainTabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -6678,16 +6755,21 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
          * foto de celular pesa 3–8 MB y con mala señal así sube ~300 KB. De paso
          * el canvas tira los metadatos (el GPS). createImageBitmap y <img> ya
          * aplican la rotación EXIF. El servidor re-codifica de todos modos.
+         * `lado` y `calidad` sólo cambian para las miniaturas del lote.
          */
-        function reducirFoto(archivo) {
+        function reducirFoto(archivo, lado, calidad) {
+            lado = lado || 1600;
             return new Promise(function (resolver, fallar) {
                 function dibujar(fuente, w, h) {
-                    var escala = Math.min(1, 1600 / Math.max(w, h));
+                    var escala = Math.min(1, lado / Math.max(w, h));
                     var c = document.createElement('canvas');
                     c.width = Math.round(w * escala);
                     c.height = Math.round(h * escala);
                     c.getContext('2d').drawImage(fuente, 0, 0, c.width, c.height);
-                    c.toBlob(function (b) { b ? resolver(b) : fallar(); }, 'image/jpeg', 0.85);
+                    // El bitmap de una foto de celular ocupa decenas de MB: se
+                    // suelta ya, sin esperar al recolector (importa en un lote).
+                    if (fuente.close) fuente.close();
+                    c.toBlob(function (b) { b ? resolver(b) : fallar(); }, 'image/jpeg', calidad || 0.85);
                 }
                 function porImg() {
                     var url = URL.createObjectURL(archivo);
@@ -6723,9 +6805,17 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
         });
 
         $id('albumArchivo').addEventListener('change', function () {
-            var archivo = this.files && this.files[0];
-            if (!archivo) return;
+            var lista = Array.prototype.slice.call(this.files || []);
+            if (!lista.length) return;
             aviso('', '');
+            // Varias a la vez, o más para un lote que ya está: al lote. Sólo
+            // quien administra (el input sólo lleva `multiple` para ellos).
+            if (ADMIN_SUBE && (lista.length > 1 || fotos.lote.length)) {
+                this.value = '';   // así se puede volver a elegir la misma
+                agregarAlLote(lista);
+                return;
+            }
+            var archivo = lista[0];
             if (!/^image\//.test(archivo.type)) { aviso('peligro', 'Ese archivo no es una foto.'); this.value = ''; return; }
 
             $id('albumZona').classList.add('es-activa');
@@ -6749,12 +6839,15 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
         // con mala señal hay que ver que sí está avanzando.
         $id('albumPublicar').addEventListener('click', function () {
             if (!fotos.blob) return;
+            var autor = autorElegido();
+            if (!autor.ok) { avisoAutor(); return; }
             var boton = this, rotulo = boton.querySelector('span');
             var datos = new FormData();
             datos.append('accion', 'foto_subir');
             datos.append('album', fotos.album);
             datos.append('foto', fotos.blob, 'foto.jpg');
             datos.append('texto', $id('albumTexto').value.trim());
+            if (autor.no) datos.append('a_nombre_de', autor.no);
             var album = fotos.album;
 
             boton.disabled = true;
@@ -6779,8 +6872,10 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
                 // se descarta la foto y la caja da paso al aviso de cuándo reabre.
                 if (!d.success) {
                     // Concurso: ya tenía su foto (p. ej. la subió desde otra pestaña).
-                    if (d.ya_participa && fotos.concurso) fotos.concurso.mi_foto = true;
-                    if (d.fuera_de_horario || d.ya_participa) limpiarPrevia();
+                    // A quien administra no: le pasa sólo a nombre de otra
+                    // persona, y puede cambiarla sin volver a elegir la foto.
+                    if (d.ya_participa && fotos.concurso && !ADMIN_SUBE) fotos.concurso.mi_foto = true;
+                    if (d.fuera_de_horario || (d.ya_participa && !ADMIN_SUBE)) limpiarPrevia();
                     aviso('peligro', d.message);
                     return;
                 }
@@ -6796,6 +6891,352 @@ function gestionarAccesosYDocumentos(noEmpleado, nombre) {
             };
             xhr.send(datos);
         });
+
+        /* ── Subir a nombre de otra persona (sólo quien administra) ─────────
+           Uno para la foto o para todo el lote; vacío = a tu nombre. La lista
+           es la del Directorio (empleados activos, sin agentes). La foto queda
+           como si la hubiera subido esa persona: sólo ella la borra y no se
+           guarda quién la subió (decisión del 2026-12-02). */
+
+        /** ¿El concurso abierto lo sube RRHH? Ahí el participante va en el texto. */
+        function subeRrhh() {
+            return !!(fotos.actual && fotos.actual.concurso && fotos.actual.concurso.rrhh);
+        }
+
+        function pintarAutor() {
+            if (!ADMIN_SUBE) return;
+            var ver = !!fotos.actual && !subeRrhh() && (!!fotos.blob || fotos.lote.length > 0);
+            $id('albumAutor').hidden = !ver;
+            if (ver) cargarPersonas();
+        }
+
+        function cargarPersonas() {
+            if (personas !== null) return;
+            personas = {};
+            var fd = new FormData();
+            fd.append('accion', 'listarEmpleados');
+            fd.append('noEmpleado', '0');
+            fd.append('correo', '');
+            fetch('../incidencias/getInfoLoginMaster.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d || d.status !== 'success' || !Array.isArray(d.info)) throw new Error('sin lista');
+                    var html = '';
+                    d.info.forEach(function (p) {
+                        if (String(p.es_agente) === '1') return;
+                        // Espacios normalizados: hay nombres con dobles y áreas con uno al final.
+                        var etiqueta = sinEspacios(p.nombre + ' · No. ' + p.noEmpleado + (p.area ? ' · ' + p.area : ''));
+                        personas[etiqueta] = { no: String(p.noEmpleado), nombre: sinEspacios(p.nombre) };
+                        html += '<option value="' + esc(etiqueta) + '"></option>';
+                    });
+                    $id('albumAutorLista').innerHTML = html;
+                    pintarAutorNota();
+                })
+                .catch(function () {
+                    personas = null;   // se vuelve a pedir la próxima vez que se enseñe
+                    $id('albumAutorNota').textContent = 'No pudimos cargar la lista de empleados. Por ahora se publican a tu nombre.';
+                });
+        }
+
+        /** { ok, no, nombre }. no = '' es a tu nombre; ok = false si se escribió
+            algo que no es de la lista. */
+        function sinEspacios(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+
+        function autorElegido() {
+            var v = ADMIN_SUBE && !subeRrhh() ? sinEspacios($id('albumAutorBuscar').value) : '';
+            if (!v) return { ok: true, no: '', nombre: '' };
+            var p = personas && personas[v];
+            if (!p) return { ok: false, no: '', nombre: '' };
+            return p.no === MI_NO ? { ok: true, no: '', nombre: '' } : { ok: true, no: p.no, nombre: p.nombre };
+        }
+
+        function pintarAutorNota() {
+            if (!ADMIN_SUBE) return;
+            var a = autorElegido();
+            $id('albumAutorBuscar').classList.toggle('is-invalid', !a.ok);
+            $id('albumAutorNota').textContent = !a.ok
+                ? 'Elige a alguien de la lista: escribe parte de su nombre o su número de empleado.'
+                : (a.no
+                    ? 'Se publican a nombre de ' + a.nombre + ', como si las hubiera subido esa persona: solo ella podrá borrarlas.'
+                    : 'Se publican a tu nombre.');
+        }
+
+        function avisoAutor() {
+            aviso('peligro', 'Elige de la lista a nombre de quién se suben las fotos, o deja el campo vacío para subirlas a tu nombre.');
+            $id('albumAutorBuscar').focus();
+        }
+
+        /* ── Lote: varias fotos a la vez (sólo quien administra) ─────────────
+           Se eligen todas juntas, se ven en miniatura (cada una se puede
+           quitar) y se suben DE UNA EN UNA, cada una reducida justo antes de
+           mandarla, con la misma acción foto_subir que la subida de siempre.
+           Así una foto que falla no tumba a las demás y la memoria no crece con
+           el tamaño del lote. Sin texto, salvo en el concurso que sube RRHH:
+           ahí cada una lleva el nombre de su participante (obligatorio). */
+
+        function itemLote(k) {
+            for (var i = 0; i < fotos.lote.length; i++) if (fotos.lote[i].k === k) return fotos.lote[i];
+            return null;
+        }
+
+        function loteItemHtml(it, deRrhh) {
+            return '<div class="album-lote__item" data-lote="' + it.k + '">'
+                + '<div class="album-lote__img">'
+                + '<i class="fas fa-spinner fa-spin album-lote__leyendo" aria-hidden="true"></i>'
+                + '<span class="album-lote__estado" aria-live="polite"></span>'
+                + '</div>'
+                + '<button type="button" class="album-btn-icono album-lote__quitar" data-quitar="' + it.k + '" aria-label="Quitar esta foto"><i class="fas fa-times"></i></button>'
+                + (deRrhh ? '<input type="text" class="form-control form-control-sm album-lote__nombre" data-nombre="' + it.k + '" maxlength="140"'
+                    + ' placeholder="Nombre del participante" aria-label="Nombre del participante o del equipo" autocomplete="off">' : '')
+                + '<small class="album-lote__motivo" hidden></small>'
+                + '</div>';
+        }
+
+        function agregarAlLote(lista) {
+            var fuera = 0, deRrhh = subeRrhh(), grid = $id('albumLoteGrid');
+            lista.forEach(function (archivo) {
+                if (!/^image\//.test(archivo.type)) { fuera++; return; }
+                var it = { k: ++fotos.loteSec, archivo: archivo, mini: null, texto: '', estado: 'listo', motivo: '' };
+                fotos.lote.push(it);
+                grid.insertAdjacentHTML('beforeend', loteItemHtml(it, deRrhh));
+                it.el = grid.lastElementChild;
+            });
+            if (fuera) aviso('peligro', fuera === 1 ? 'Un archivo no es foto y se dejó fuera.' : fuera + ' archivos no son fotos y se dejaron fuera.');
+            pintarLote();
+            pintarSubida();
+            miniaturas();
+        }
+
+        // Las miniaturas se hacen de una en una y chicas: cuarenta fotos de
+        // celular decodificadas a la vez se comen la memoria del navegador.
+        function miniaturas() {
+            if (fotos.loteMinis) return;
+            var it = fotos.lote.filter(function (x) { return !x.mini && !x.sinMini; })[0];
+            if (!it) return;
+            var lote = fotos.lote;
+            fotos.loteMinis = true;
+            reducirFoto(it.archivo, 320, 0.7).then(function (blob) {
+                fotos.loteMinis = false;
+                // Se quitó, o se cambió de álbum mientras se hacía.
+                if (lote === fotos.lote && lote.indexOf(it) >= 0) {
+                    it.mini = URL.createObjectURL(blob);
+                    var caja = it.el.querySelector('.album-lote__img');
+                    caja.removeChild(caja.querySelector('.album-lote__leyendo'));
+                    caja.insertAdjacentHTML('afterbegin', '<img src="' + it.mini + '" alt="">');
+                }
+                miniaturas();
+            }, function () {
+                fotos.loteMinis = false;
+                it.sinMini = true;
+                if (lote === fotos.lote && lote.indexOf(it) >= 0) {
+                    var caja = it.el.querySelector('.album-lote__img');
+                    caja.querySelector('.album-lote__leyendo').className = 'far fa-image album-lote__leyendo';
+                    estadoItem(it, 'error', 'No pudimos leer esta foto.');
+                }
+                miniaturas();
+            });
+        }
+
+        /** estado: 'listo' | 'subiendo' | 'ok' | 'error'. `avance`: % de la subida. */
+        function estadoItem(it, estado, motivo, avance) {
+            it.estado = estado;
+            it.motivo = motivo || '';
+            it.el.classList.toggle('es-subiendo', estado === 'subiendo');
+            it.el.classList.toggle('es-ok', estado === 'ok');
+            it.el.classList.toggle('es-error', estado === 'error');
+            it.el.querySelector('.album-lote__estado').innerHTML =
+                  estado === 'subiendo' ? '<i class="fas fa-spinner fa-spin"></i> ' + (avance || 0) + ' %'
+                : estado === 'ok'       ? '<i class="fas fa-check"></i>'
+                : estado === 'error'    ? '<i class="fas fa-exclamation"></i>'
+                : '';
+            var m = it.el.querySelector('.album-lote__motivo');
+            m.textContent = it.motivo;
+            m.hidden = !it.motivo;
+        }
+
+        function pintarLote() {
+            if (!ADMIN_SUBE) return;
+            var n = fotos.lote.length;
+            var pendientes = fotos.lote.filter(function (x) { return x.estado !== 'ok'; }).length;
+            $id('albumLote').hidden = !n;
+            $id('albumLote').classList.toggle('es-subiendo', fotos.loteSubiendo);
+            $id('albumLoteTitulo').textContent = n === 1 ? '1 foto' : n + ' fotos';
+            $id('albumLotePublicar').hidden = fotos.loteSubiendo;
+            $id('albumLotePublicar').disabled = !pendientes;
+            $id('albumLotePublicar').querySelector('span').textContent = 'Publicar ' + (pendientes === 1 ? '1 foto' : pendientes + ' fotos');
+            $id('albumLoteDetener').hidden = !fotos.loteSubiendo;
+            $id('albumLoteDetener').disabled = fotos.loteDetener;
+            $id('albumLoteDetener').querySelector('span').textContent = fotos.loteDetener ? 'Deteniendo…' : 'Detener';
+            $id('albumLoteAgregar').disabled = fotos.loteSubiendo;
+            $id('albumLoteVaciar').disabled = fotos.loteSubiendo;
+            $id('albumAutorBuscar').disabled = fotos.loteSubiendo;
+            Array.prototype.forEach.call($id('albumLoteGrid').querySelectorAll('input'), function (i) { i.disabled = fotos.loteSubiendo; });
+        }
+
+        function quitarDelLote(k) {
+            var it = itemLote(k);
+            if (!it) return;
+            if (it.mini) URL.revokeObjectURL(it.mini);
+            it.el.parentNode.removeChild(it.el);
+            fotos.lote.splice(fotos.lote.indexOf(it), 1);
+            pintarLote();
+            pintarSubida();   // sin fotos en el lote vuelve la caja de subir
+        }
+
+        /** Tira el lote. Si se estaba subiendo, la subida se para sola: cada
+            paso revisa que su lote siga siendo fotos.lote. */
+        function limpiarLote() {
+            if (!ADMIN_SUBE) return;
+            fotos.lote.forEach(function (it) { if (it.mini) URL.revokeObjectURL(it.mini); });
+            fotos.lote = [];
+            fotos.loteSubiendo = false;
+            fotos.loteDetener = false;
+            $id('albumLoteGrid').innerHTML = '';
+            $id('albumLoteAvance').hidden = true;
+            pintarLote();
+        }
+
+        /** ¿Se puede salir del álbum? Si hay una subida en curso, se pregunta. */
+        function dejarLote() {
+            return !fotos.loteSubiendo
+                || window.confirm('Todavía se están subiendo fotos. Si sales se detiene la subida; las que ya se publicaron se quedan. ¿Salir?');
+        }
+
+        function subirLote() {
+            if (fotos.loteSubiendo || !fotos.lote.length) return;
+            var autor = autorElegido();
+            if (!autor.ok) { avisoAutor(); return; }
+            var deRrhh = subeRrhh();
+            var cola = fotos.lote.filter(function (x) { return x.estado !== 'ok'; });
+            if (deRrhh) {
+                var sinNombre = cola.filter(function (x) { return !x.texto.trim(); });
+                if (sinNombre.length) {
+                    sinNombre.forEach(function (x) { x.el.querySelector('[data-nombre]').classList.add('is-invalid'); });
+                    sinNombre[0].el.querySelector('[data-nombre]').focus();
+                    aviso('peligro', sinNombre.length === 1
+                        ? 'Falta el nombre del participante en una foto.'
+                        : 'Falta el nombre del participante en ' + sinNombre.length + ' fotos.');
+                    return;
+                }
+            }
+
+            var lote = fotos.lote, album = fotos.album, total = cola.length, hechas = 0, bien = 0;
+            aviso('', '');
+            fotos.loteSubiendo = true;
+            fotos.loteDetener = false;
+            $id('albumLoteAvance').hidden = false;
+            pintarLote();
+
+            function siguiente() {
+                if (lote !== fotos.lote) return;      // se salió del álbum o se tiró el lote
+                $id('albumLoteBarra').style.width = Math.round(hechas / total * 100) + '%';
+                if (fotos.loteDetener || !cola.length) { terminar(); return; }
+                var it = cola.shift();
+                $id('albumLoteTexto').textContent = 'Subiendo ' + (hechas + 1) + ' de ' + total + '…';
+                estadoItem(it, 'subiendo', '', 0);
+                reducirFoto(it.archivo).then(function (blob) {
+                    if (lote === fotos.lote) enviar(it, blob);
+                }, function () {
+                    hechas++;
+                    if (lote !== fotos.lote) return;
+                    estadoItem(it, 'error', 'No pudimos leer esta foto.');
+                    siguiente();
+                });
+            }
+
+            function enviar(it, blob) {
+                var datos = new FormData();
+                datos.append('accion', 'foto_subir');
+                datos.append('album', album);
+                datos.append('foto', blob, 'foto.jpg');
+                datos.append('texto', deRrhh ? it.texto.trim() : '');
+                if (autor.no) datos.append('a_nombre_de', autor.no);
+
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', ENDPOINT);
+                xhr.upload.onprogress = function (e) {
+                    if (e.lengthComputable && lote === fotos.lote) estadoItem(it, 'subiendo', '', Math.round(e.loaded / e.total * 100));
+                };
+                xhr.onload = function () {
+                    var d;
+                    try { d = JSON.parse(xhr.responseText); } catch (err) { d = { success: false, message: 'Error del servidor (' + xhr.status + '). Inténtalo de nuevo.' }; }
+                    hechas++;
+                    // Si se salió del álbum, la foto ya quedó en él; sólo no se pinta.
+                    if (lote !== fotos.lote) return;
+                    if (d.success) {
+                        bien++;
+                        estadoItem(it, 'ok');
+                        if (d.concurso) fotos.concurso = d.concurso;
+                        agregarFotos([d.foto], true);
+                    } else {
+                        estadoItem(it, 'error', d.message);
+                        // Sin sesión o sin álbum, las que siguen fallarían igual.
+                        if (d.expirada || d.sin_album || d.fuera_de_horario) fotos.loteDetener = true;
+                    }
+                    siguiente();
+                };
+                xhr.onerror = function () {
+                    hechas++;
+                    if (lote !== fotos.lote) return;
+                    estadoItem(it, 'error', SIN_RED);
+                    siguiente();
+                };
+                xhr.send(datos);
+            }
+
+            function terminar() {
+                var detenida = fotos.loteDetener;
+                fotos.loteSubiendo = false;
+                fotos.loteDetener = false;
+                $id('albumLoteAvance').hidden = true;
+                // Las publicadas ya están en el muro: salen del lote. Las que
+                // fallaron (y las que no alcanzaron a subir) se quedan.
+                lote.filter(function (x) { return x.estado === 'ok'; }).forEach(function (x) { quitarDelLote(x.k); });
+                var quedan = fotos.lote.length;
+                var hubo = bien === 1 ? 'Se publicó 1 foto.' : 'Se publicaron ' + bien + ' fotos.';
+                if (!quedan) {
+                    aviso('exito', hubo);
+                } else {
+                    var conError = fotos.lote.some(function (x) { return x.estado === 'error'; });
+                    aviso(conError ? 'peligro' : 'info', hubo + ' ' + (quedan === 1 ? 'Queda 1 abajo' : 'Quedan ' + quedan + ' abajo')
+                        + (conError ? ': en cada una dice por qué no se pudo. ' : (detenida ? ' porque se detuvo la subida. ' : '. '))
+                        + 'Puedes volver a publicarlas o quitarlas.');
+                }
+                pintarLote();
+                pintarSubida();
+            }
+
+            siguiente();
+        }
+
+        if (ADMIN_SUBE) {
+            $id('albumAutorBuscar').addEventListener('input', pintarAutorNota);
+            $id('albumLotePublicar').addEventListener('click', subirLote);
+            $id('albumLoteDetener').addEventListener('click', function () { fotos.loteDetener = true; pintarLote(); });
+            $id('albumLoteAgregar').addEventListener('click', function () { $id('albumArchivo').click(); });
+            $id('albumLoteVaciar').addEventListener('click', function () {
+                if (fotos.lote.length > 1 && !window.confirm('¿Descartar las ' + fotos.lote.length + ' fotos sin publicarlas?')) return;
+                aviso('', '');
+                limpiarLote();
+                pintarSubida();
+            });
+            $id('albumLoteGrid').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-quitar]');
+                if (b && !fotos.loteSubiendo) quitarDelLote(+b.dataset.quitar);
+            });
+            $id('albumLoteGrid').addEventListener('input', function (e) {
+                var it = e.target.dataset.nombre ? itemLote(+e.target.dataset.nombre) : null;
+                if (!it) return;
+                it.texto = e.target.value;
+                e.target.classList.remove('is-invalid');
+            });
+            // Cerrar o recargar la página a media subida la corta: se avisa.
+            window.addEventListener('beforeunload', function (e) {
+                if (!fotos.loteSubiendo) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
+        }
 
         // Visor: tocar una foto la abre grande; con anterior/siguiente se recorre
         // el muro en su mismo orden (nuevas primero). Si es tuya, se puede borrar.

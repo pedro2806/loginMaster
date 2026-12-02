@@ -7,7 +7,7 @@
  *
  * DOS ORÍGENES en el mismo muro:
  *   'MB'  — mess_rrhh.messbook_fotos: las de los empleados. Se suben y se
- *           borran aquí; el tope de 30 cuenta sólo éstas.
+ *           borran aquí; el tope de 1 del concurso cuenta sólo éstas.
  *   'OKT' — mess_oktobermess.foto_evento: las de los invitados del evento.
  *           SÓLO LECTURA: se ven marcadas como "Invitado", pero nadie las
  *           borra desde messbook (las borra el invitado en su app). Misma
@@ -24,6 +24,9 @@
  * la votación), voto (dar / quitar like) y ranking (sólo BI y RRHH). En un concurso
  * `sube_rrhh` las fotos las sube RRHH, con el nombre del participante en el
  * texto: sin tope de 1 y sin la regla de "no a la propia".
+ *
+ * TOPE: nadie tiene tope de fotos por álbum; sólo el concurso normal pide 1
+ * por persona (decisión del 2026-12-02).
  *
  * QUIEN ADMINISTRA LOS ÁLBUMES (mbPuedeAdministrar) sube a cualquier álbum
  * visible, a cualquier hora y sin tope, concursos incluidos (decisión del
@@ -62,8 +65,9 @@ require_once __DIR__ . '/includes/imagen.php';
 // también lo usa para el botón de la tarjeta de usuario.
 require_once __DIR__ . '/includes/album.php';
 
-const MB_MAX_FOTOS        = 30;    // por empleado, en cada álbum
-const MB_MAX_FOTOS_RRHH   = 300;   // ídem, quien sube en un concurso `sube_rrhh` (una por participante)
+// Sin tope de fotos por persona (decisión del 2026-12-02: se quitaron el de 30
+// por álbum y el de 300 de RRHH en un `sube_rrhh`). Sólo queda el del concurso
+// normal, MB_CONCURSO_FOTOS (includes/album.php).
 const MB_TEXTO_MAX        = 140;   // caracteres del texto del post (messbook_fotos.texto)
 const MB_FOTO_LADO        = 1600;  // px del lado largo al guardar
 const MB_PORTADA_LADO     = 1200;  // ídem, la portada que se elige en el modal
@@ -811,25 +815,19 @@ if ($accion === 'foto_subir') {
             if (!mbPuedeSubirRrhh($conn, $noEmpleado)) mbResponder(false, 'Las fotos de este concurso las sube Recursos Humanos.');
             if ($texto === null) mbResponder(false, 'Escribe el nombre del participante o del equipo.');
         }
-        // Topes por persona: MB_MAX_FOTOS (MB_MAX_FOTOS_RRHH en `sube_rrhh`) y
-        // MB_CONCURSO_FOTOS en el concurso. Quien administra no tiene, salvo en
-        // el concurso cuando sube a nombre de otra persona: es la participación
-        // de esa persona y le toca 1, como a todos (decisión del 2026-12-02).
-        // Aviso temprano, antes de gastar en guardar la imagen. En el concurso
-        // se vuelve a contar abajo, con la fila bloqueada.
+        // El único tope: 1 foto por persona en el concurso normal
+        // (MB_CONCURSO_FOTOS). Fuera del concurso nadie tiene tope (ver arriba,
+        // junto a las constantes). Quien administra tampoco lo tiene en el
+        // concurso, salvo cuando sube a nombre de otra persona: es la
+        // participación de esa persona y le toca 1, como a todos (decisión del
+        // 2026-12-02). Aviso temprano, antes de gastar en guardar la imagen; se
+        // vuelve a contar abajo, con la fila bloqueada.
         $unaPorPersona = $esConcurso && (!$admin || $deOtro);
         $yaParticipa   = function () use ($deOtro, $eventos, $album, $ahora) {
             return $deOtro ? 'Esa persona ya participa en el concurso con su foto.' : mbYaParticipas($eventos[$album], $ahora);
         };
-        if (!$admin || $unaPorPersona) {
-            $ya   = mbFotosDe($conn, $evento, $duenio);
-            $tope = $deRrhh ? MB_MAX_FOTOS_RRHH : MB_MAX_FOTOS;
-            if ($unaPorPersona && $ya >= MB_CONCURSO_FOTOS) {
-                mbResponder(false, $yaParticipa(), ['ya_participa' => true]);
-            }
-            if ($ya >= $tope) {
-                mbResponder(false, 'Llegaste al máximo de ' . $tope . ' fotos en este álbum. Borra alguna para subir otra.');
-            }
+        if ($unaPorPersona && mbFotosDe($conn, $evento, $duenio) >= MB_CONCURSO_FOTOS) {
+            mbResponder(false, $yaParticipa(), ['ya_participa' => true]);
         }
 
         $dir = __DIR__ . '/' . MB_CARPETA;
