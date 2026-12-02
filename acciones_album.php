@@ -25,6 +25,14 @@
  * `sube_rrhh` las fotos las sube RRHH, con el nombre del participante en el
  * texto: sin tope de 1 y sin la regla de "no a la propia".
  *
+ * QUIEN ADMINISTRA LOS ÁLBUMES (mbPuedeAdministrar) sube a cualquier álbum
+ * visible, a cualquier hora y sin tope, concursos incluidos (decisión del
+ * 2026-12-02: subida en lote). foto_subir sólo le pide una imagen válida y, en
+ * un `sube_rrhh`, el nombre del participante. También puede subir A NOMBRE DE
+ * otro empleado (`a_nombre_de`): la foto queda como si la hubiera subido esa
+ * persona (sólo ella la borra; no se guarda quién la subió) y, en un concurso
+ * normal, cuenta para su tope de 1.
+ *
  * CREDENCIAL: la cookie noEmpleadoL, como el resto del portal (decisión del
  * 2026-09-23). OJO: esa cookie no va firmada, así que quien la cambie a mano
  * puede subir a nombre de otro y borrar sus fotos. La regla "cada quien borra
@@ -392,6 +400,20 @@ function mbFotosDe(mysqli $conn, int $idEvento, string $noEmpleado): int {
     return $n;
 }
 
+/** ¿Se le puede subir una foto a su nombre (foto_subir, `a_nombre_de`)?
+    Empleado activo; nunca un agente IA (tipo_usr AGENTE). */
+function mbEmpleadoParaFoto(mysqli $conn, string $noEmpleado): bool {
+    if (!preg_match('/^\d{1,11}$/', $noEmpleado)) return false;
+    $stmt = $conn->prepare("SELECT 1 FROM usuarios
+                             WHERE noEmpleado = ? AND estatus = 1 AND UPPER(TRIM(COALESCE(tipo_usr, ''))) <> 'AGENTE'
+                             LIMIT 1");
+    $stmt->bind_param('s', $noEmpleado);
+    $stmt->execute();
+    $si = (bool)$stmt->get_result()->fetch_row();
+    $stmt->close();
+    return $si;
+}
+
 /** Por qué no puede subir otra foto al concurso. */
 function mbYaParticipas(array $evento, int $ahora): string {
     return mbVotacionEmpezo($evento, $ahora)
@@ -738,16 +760,41 @@ if ($accion === 'foto_subir') {
     }
     $texto = $texto === '' ? null : $texto;
 
+    // A nombre de quién: sólo quien administra los álbumes (ver abajo). Vacío
+    // o el propio número = a su nombre, como siempre.
+    $aNombreDe = trim((string)($_POST['a_nombre_de'] ?? ''));
+
     try {
+        // Quien administra los álbumes (mbPuedeAdministrar: el acceso especial
+        // album / administrarAlbumes) sube a cualquier álbum visible, a
+        // cualquier hora y sin tope, también a los concursos: es para subir en
+        // lote las fotos de un evento (decisión del 2026-12-02). Se le sigue
+        // revisando la imagen y, en un concurso `sube_rrhh`, el nombre del
+        // participante.
+        $admin = mbPuedeAdministrar($conn, $noEmpleado);
+
         // Horario (includes/album.php). Lo primero, antes de gastar en revisar
         // la imagen: la pantalla ya esconde la caja fuera de horario, pero una
         // pestaña que se quedó abierta o una llamada directa llegan hasta aquí.
         // Sólo el álbum activo recibe fotos: el de evento en su día, el general
         // en sus ventanas.
         $ahora = time();
-        if (!mbSubidaAbierta($eventos[$album]['ventanas'], $ahora)) {
+        if (!$admin && !mbSubidaAbierta($eventos[$album]['ventanas'], $ahora)) {
             mbResponder(false, mbMotivoCerrada($album, $eventos, $ahora), ['fuera_de_horario' => true]);
         }
+
+        // Subir a nombre de otra persona: sólo quien administra, y nunca en un
+        // `sube_rrhh` (ahí el participante va en el texto). La foto queda como
+        // si la hubiera subido esa persona: sale con su nombre, sólo ella la
+        // borra y no queda registro de quién la subió (decisión del 2026-12-02).
+        $duenio = $noEmpleado;
+        if ($aNombreDe !== '' && $aNombreDe !== $noEmpleado) {
+            if (!$admin) mbResponder(false, 'Solo quien administra los álbumes puede subir fotos a nombre de otra persona.');
+            if (mbSubeRrhh($eventos[$album])) mbResponder(false, 'En este concurso el participante se escribe en el texto de cada foto.');
+            if (!mbEmpleadoParaFoto($conn, $aNombreDe)) mbResponder(false, 'No encontramos a ese empleado o ya no está activo.');
+            $duenio = $aNombreDe;
+        }
+        $deOtro = $duenio !== $noEmpleado;
 
         // El tipo se decide por el CONTENIDO (getimagesize + finfo), no por el
         // nombre ni por lo que dice el navegador: ver includes/imagen.php.
@@ -764,15 +811,25 @@ if ($accion === 'foto_subir') {
             if (!mbPuedeSubirRrhh($conn, $noEmpleado)) mbResponder(false, 'Las fotos de este concurso las sube Recursos Humanos.');
             if ($texto === null) mbResponder(false, 'Escribe el nombre del participante o del equipo.');
         }
+        // Topes por persona: MB_MAX_FOTOS (MB_MAX_FOTOS_RRHH en `sube_rrhh`) y
+        // MB_CONCURSO_FOTOS en el concurso. Quien administra no tiene, salvo en
+        // el concurso cuando sube a nombre de otra persona: es la participación
+        // de esa persona y le toca 1, como a todos (decisión del 2026-12-02).
         // Aviso temprano, antes de gastar en guardar la imagen. En el concurso
         // se vuelve a contar abajo, con la fila bloqueada.
-        $ya   = mbFotosDe($conn, $evento, $noEmpleado);
-        $tope = $deRrhh ? MB_MAX_FOTOS_RRHH : MB_MAX_FOTOS;
-        if ($esConcurso && $ya >= MB_CONCURSO_FOTOS) {
-            mbResponder(false, mbYaParticipas($eventos[$album], $ahora), ['ya_participa' => true]);
-        }
-        if ($ya >= $tope) {
-            mbResponder(false, 'Llegaste al máximo de ' . $tope . ' fotos en este álbum. Borra alguna para subir otra.');
+        $unaPorPersona = $esConcurso && (!$admin || $deOtro);
+        $yaParticipa   = function () use ($deOtro, $eventos, $album, $ahora) {
+            return $deOtro ? 'Esa persona ya participa en el concurso con su foto.' : mbYaParticipas($eventos[$album], $ahora);
+        };
+        if (!$admin || $unaPorPersona) {
+            $ya   = mbFotosDe($conn, $evento, $duenio);
+            $tope = $deRrhh ? MB_MAX_FOTOS_RRHH : MB_MAX_FOTOS;
+            if ($unaPorPersona && $ya >= MB_CONCURSO_FOTOS) {
+                mbResponder(false, $yaParticipa(), ['ya_participa' => true]);
+            }
+            if ($ya >= $tope) {
+                mbResponder(false, 'Llegaste al máximo de ' . $tope . ' fotos en este álbum. Borra alguna para subir otra.');
+            }
         }
 
         $dir = __DIR__ . '/' . MB_CARPETA;
@@ -791,16 +848,16 @@ if ($accion === 'foto_subir') {
 
         try {
             $conn->begin_transaction();
-            if ($esConcurso) {
+            if ($unaPorPersona) {
                 mbBloquearConcurso($conn, $evento);
-                if (mbFotosDe($conn, $evento, $noEmpleado) >= MB_CONCURSO_FOTOS) {
+                if (mbFotosDe($conn, $evento, $duenio) >= MB_CONCURSO_FOTOS) {
                     $conn->rollback();
                     @unlink($ruta);
-                    mbResponder(false, mbYaParticipas($eventos[$album], $ahora), ['ya_participa' => true]);
+                    mbResponder(false, $yaParticipa(), ['ya_participa' => true]);
                 }
             }
             $stmt = $conn->prepare('INSERT INTO messbook_fotos (id_evento, noEmpleado, url, texto, fecha) VALUES (?, ?, ?, ?, NOW())');
-            $stmt->bind_param('isss', $evento, $noEmpleado, $url, $texto);
+            $stmt->bind_param('isss', $evento, $duenio, $url, $texto);
             $stmt->execute();
             $idFoto = (int)$conn->insert_id;
             $stmt->close();
@@ -824,7 +881,9 @@ if ($accion === 'foto_subir') {
 
         $salida = mbFotoSalida($nueva, $noEmpleado);
         if ($esConcurso || $deRrhh) {
-            mbResponder(true, $deRrhh ? 'Foto publicada en el concurso.' : '¡Ya participas en el concurso!', [
+            $msg = !$unaPorPersona ? 'Foto publicada en el concurso.'
+                 : ($deOtro ? 'Foto publicada: esa persona ya participa en el concurso.' : '¡Ya participas en el concurso!');
+            mbResponder(true, $msg, [
                 'foto'     => mbConLikes($conn, $eventos[$album], [$salida], $noEmpleado)[0],
                 'concurso' => mbEstadoConcurso($conn, $eventos[$album], $noEmpleado),
             ]);
