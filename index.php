@@ -432,7 +432,7 @@ if ($connTema) $connTema->close();
                     }
 
                     dataArray.forEach(function (data) {
-                        const expires = new Date(Date.now() + 99900000).toUTCString();
+                        const expires = new Date(Date.now() + 108000000).toUTCString(); // 30 h
                         document.cookie = `id_usuarioL=${encodeURIComponent(data.id)}; expires=${expires}; SameSite=Lax; path=/;`;
                         const nombreCompleto = (data.nombre_completo && data.nombre_completo.trim()) ? data.nombre_completo.trim() : data.nombre;
                         document.cookie = `nombredelusuarioL=${encodeURIComponent(nombreCompleto)}; expires=${expires}; SameSite=Lax; path=/;`;
