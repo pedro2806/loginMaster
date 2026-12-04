@@ -1,10 +1,7 @@
 <?php
-session_start();
+require_once __DIR__ . '/auth.php';
+loginMasterRequireLogin();
 include '../incidencias/conn.php';
-if (empty($_COOKIE['noEmpleadoL'])) {
-    echo '<script>window.location.assign("index.php")</script>';
-    exit;
-}
 $empleadosAdmin = [276, 403, 569, 523, 183];
 $esAdmin = isset($_COOKIE['noEmpleadoL']) && in_array($_COOKIE['noEmpleadoL'], $empleadosAdmin);
 
