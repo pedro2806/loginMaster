@@ -11,7 +11,7 @@
  * session.gc_maxlifetime = 2880, 48 min) sin que nadie lo avisara.
  *
  * Reglas (mismo patrón que trace):
- *  1. La sesión dura 1 min (60 s) — PRUEBA TEMPORAL, regresar a 12 h,
+ *  1. La sesión dura 12 h (43200 s),
  *     con el mismo almacén que ya usa
  *     loginMaster (/var/cpanel/php/sessions/ea-php82) cuando ese
  *     directorio existe en el servidor. En local (WAMP) no se fuerza el
@@ -47,7 +47,7 @@
  * login.php) ni el cierre de sesión (logout.php).
  */
 
-define('LOGINMASTER_SESSION_LIFETIME', 60); // 1 minuto — PRUEBA TEMPORAL, regresar a 12 h
+define('LOGINMASTER_SESSION_LIFETIME', 43200); // 12 horas
 
 if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.gc_maxlifetime', (string)LOGINMASTER_SESSION_LIFETIME);
