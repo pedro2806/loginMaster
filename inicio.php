@@ -1,9 +1,13 @@
 <?php
 require_once __DIR__ . '/auth.php';
 loginMasterRequireLogin();
+// Identidad validada (sesión o cookie): el resto del archivo usa esta
+// variable y ya no lee la cookie directo, porque la sesión puede ser
+// válida sin ella (antes el chequeo viejo garantizaba que existiera).
+$noEmpleado = loginMasterNoEmpleado();
 include '../incidencias/conn.php';
 $empleadosAdmin = [276, 403, 569, 523, 183];
-$esAdmin = isset($_COOKIE['noEmpleadoL']) && in_array($_COOKIE['noEmpleadoL'], $empleadosAdmin);
+$esAdmin = in_array((int)$noEmpleado, $empleadosAdmin);
 
 // "Ver messbook como otra persona" (BI; includes/vista_como.php). Con el modo
 // activo las cookies YA son las de la otra persona, así que todo lo de abajo
@@ -41,7 +45,7 @@ $logosTema = mbTemaLogos($conn);
 $coloresTema = mbTemaColores($conn);
 $puedeTema = false;
 try {
-    $puedeTema = mbTemaPuedeAdministrar($conn, (string)$_COOKIE['noEmpleadoL']);
+    $puedeTema = mbTemaPuedeAdministrar($conn, $noEmpleado);
 } catch (Throwable $e) {
     // Sin el modal el logo sigue saliendo: no se tumba el inicio por esto.
     error_log('inicio.php tema: ' . $e->getMessage());
@@ -51,8 +55,8 @@ try {
 // El campo inf_adicional guarda el pk (contraseña) que se inyecta al iframe de KPIs.
 $tieneKpis = false;
 $kpisPk = '';
-if (!empty($_COOKIE['noEmpleadoL'])) {
-    $noEmpKpis = intval($_COOKIE['noEmpleadoL']);
+if ($noEmpleado !== '') {
+    $noEmpKpis = (int)$noEmpleado;
     $stmtKpis = $conn->prepare("SELECT inf_adicional FROM accesos_especiales
                                 WHERE noEmpleado = ? AND sistema = 'kpis' AND opcion = 'verKpis' AND estatus = 1
                                 LIMIT 1");
@@ -130,8 +134,8 @@ if ($tieneKpis) {
 // modalAccesoSistemas.php). La pestaña Cotizaciones que usaba este mismo
 // permiso se quitó el 2026-11-17: las solicitudes a los agentes viven en MessIAs.
 $tieneCotizador = false;
-if (!empty($_COOKIE['noEmpleadoL'])) {
-    $noEmpCot = intval($_COOKIE['noEmpleadoL']);
+if ($noEmpleado !== '') {
+    $noEmpCot = (int)$noEmpleado;
     $stmtCot = $conn->prepare("SELECT id FROM accesos
                                WHERE noEmpleado = ? AND sistema = 'divCotizadorIA' AND estatus = 1
                                LIMIT 1");
@@ -144,8 +148,8 @@ if (!empty($_COOKIE['noEmpleadoL'])) {
 // Acceso a la pestaña "Análisis BI" (tabla accesos, sistema = 'divAnalisisBI',
 // gestionada desde el modal "ACCESOS" → modalAccesoSistemas.php).
 $tieneAnalisisBI = false;
-if (!empty($_COOKIE['noEmpleadoL'])) {
-    $noEmpAbi = intval($_COOKIE['noEmpleadoL']);
+if ($noEmpleado !== '') {
+    $noEmpAbi = (int)$noEmpleado;
     $stmtAbi = $conn->prepare("SELECT id FROM accesos
                                WHERE noEmpleado = ? AND sistema = 'divAnalisisBI' AND estatus = 1
                                LIMIT 1");
@@ -158,7 +162,7 @@ if (!empty($_COOKIE['noEmpleadoL'])) {
 // Pestaña "Fotos" (álbum del evento): la ve TODO el que tenga cuenta de MESS,
 // sin importar rol ni departamento (liberada el 2026-10-15; antes sólo BI,
 // departamento 27, mientras se probaba).
-$tieneAlbum = !empty($_COOKIE['noEmpleadoL']);
+$tieneAlbum = $noEmpleado !== '';
 
 // Botón "Subir fotos" bajo la tarjeta de usuario: se ve en los MISMOS horarios
 // en que se puede subir, y sube al álbum que esté recibiendo fotos en ese
@@ -175,7 +179,7 @@ $concursosPendientes = [];
 if ($tieneAlbum) {
     require_once __DIR__ . '/includes/album.php';
     try {
-        $noEmpAlb   = (string)$_COOKIE['noEmpleadoL'];
+        $noEmpAlb   = $noEmpleado;
         $adminAlbum = mbPuedeAdministrar($conn, $noEmpAlb);
         $verRanking = mbPuedeVerRanking($conn, $noEmpAlb);
         foreach (mbEventosAlbum($conn) as $idAlb => $evAlb) {
@@ -206,7 +210,7 @@ require_once __DIR__ . '/includes/avisos.php';
 $puedeCrearAviso = false;
 try {
     // Viendo como otra persona no se publica a su nombre (acciones_avisos.php lo rechaza igual).
-    $puedeCrearAviso = !$vistaComo && avPermiso($conn, (string)$_COOKIE['noEmpleadoL'])['crear'];
+    $puedeCrearAviso = !$vistaComo && avPermiso($conn, $noEmpleado)['crear'];
 } catch (Throwable $e) {
     // Sin el botón la pestaña sigue sirviendo: no se tumba el inicio por esto.
     error_log('inicio.php avisos: ' . $e->getMessage());
@@ -221,10 +225,10 @@ $muralSrc = file_exists($muralLocal)
     : 'https://www.mess.com.mx/wp-content/uploads/2026/05/MURAL-JUNIO_compressed.pdf';
 
 $tieneVehiculo = false;
-if (!empty($_COOKIE['noEmpleadoL'])) {
+if ($noEmpleado !== '') {
     $connCV = new mysqli("localhost", "mess_incidencias", "Pipmytrade123", "mess_control_vehicular");
     if (!$connCV->connect_error) {
-        $noEmpVeh = intval($_COOKIE['noEmpleadoL']);
+        $noEmpVeh = (int)$noEmpleado;
         $stmtVeh = $connCV->prepare(
             "SELECT 1 FROM usuarios u
              WHERE u.noEmpleado = ?
@@ -270,8 +274,8 @@ if (!empty($_COOKIE['noEmpleadoL'])) {
 // sólo decide si se pinta la pestaña.
 $tieneSivacSolicitante = false;
 $tieneNestDocs         = false;
-if (!empty($_COOKIE['noEmpleadoL'])) {
-    $noEmpSvc = intval($_COOKIE['noEmpleadoL']);
+if ($noEmpleado !== '') {
+    $noEmpSvc = (int)$noEmpleado;
     $stmtSol = $conn->prepare("SELECT 1 FROM mess_rrhh.usuarios
                                WHERE noEmpleado = ? AND estatus = 1
                                  AND tipo_usr IN ('SUPER_USUARIO','JEFE','GERENTE','JEFE_LAB','JEFE_ENCARGADO')
@@ -310,8 +314,8 @@ $tieneAmbasNest = $tieneSivacSolicitante && $tieneNestDocs;
 // ve hasheada aunque siga siendo la misma de siempre. Verificando el VALOR y no
 // el formato, el aviso sigue funcionando en ambos casos.
 $passwordEsDefault = false;
-if (!empty($_COOKIE['noEmpleadoL'])) {
-    $noEmpPwd = intval($_COOKIE['noEmpleadoL']);
+if ($noEmpleado !== '') {
+    $noEmpPwd = (int)$noEmpleado;
     $stmtPwd = $conn->prepare("SELECT usuario, correo, password FROM mess_rrhh.usuarios
                                WHERE noEmpleado = ? AND estatus = 1
                                LIMIT 1");
@@ -1226,7 +1230,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                                                     <button type="button" class="btn btn-success" onclick="registraTallas()">Actualizar</button>
                                                                     <?php
                                                                     $usuariosRegistran = array(183, 276, 523, 403, 569);
-                                                                    if (in_array($_COOKIE['noEmpleadoL'], $usuariosRegistran)) {
+                                                                    if (in_array($noEmpleado, $usuariosRegistran)) {
                                                                         echo '<button onclick="VerTallas()" type="button" class="btn btn-info" data-toggle="modal" data-target="#modalResultadosTallas">Ver Tallas</button>';
                                                                     }
                                                                     ?>
@@ -1742,7 +1746,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                         <button type="button" class="btn btn-primary" onclick="BuzonSugerencias()">Enviar</button>
                     
                         <?php
-                        if (in_array($_COOKIE['noEmpleadoL'], $usuariosRegistran)) {
+                        if (in_array($noEmpleado, $usuariosRegistran)) {
                             echo '<button onclick="verBuzon()" type="button" class="btn btn-info">Ver Sugerencias</button>';
                         }
                         ?>
@@ -2878,7 +2882,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
 
         function cargarMisEncuestas() {
             // Usamos el ID del empleado (debería venir de tu sesión de PHP)
-            const id_empleado = <?php echo $_COOKIE['noEmpleadoL']; ?>;
+            const id_empleado = <?php echo $noEmpleado; ?>;
 
             // Los concursos se pintan de una vez: no dependen de acciones_eventos.php.
             const concursos = concursosPendientesHtml();
