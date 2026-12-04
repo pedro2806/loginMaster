@@ -23,13 +23,18 @@
  *     pasa el tiempo sin actividad, la sesión se destruye y se borran
  *     las cookies de identidad, y se va al login con mensaje. Cada
  *     petición válida refresca la última actividad.
- *  3. Si no hay sesión, se restaura SOLO desde la cookie noEmpleadoL,
+ *  3. La sesión sola no basta: la cookie noEmpleadoL debe estar
+ *     presente y ser el mismo número que la sesión. Si la cookie
+ *     caducó o se borró, la sesión ya no vale aunque siga viva, se
+ *     destruye y se va al login con mensaje. Así nunca se queda el
+ *     inicio en "Usuario Desconocido": sin cookie, al login.
+ *  4. Si no hay sesión, se restaura SOLO desde la cookie noEmpleadoL,
  *     solo si es solo dígitos. La cookie noEmpleado sin sufijo NO se
  *     acepta: la pone el JS de inicio.php (syncCookieNoEmpleado) para el
  *     endpoint de Sala de Juntas y no tiene expires, así que nunca
  *     caduca y reviviría la sesión aunque todo lo demás ya venció.
  *     La cookie no se valida contra BD aquí, igual que en trace.
- *  4. Si no hay sesión ni cookie válida, la sesión caducó: se niega y
+ *  5. Si no hay sesión ni cookie válida, la sesión caducó: se niega y
  *     se hace exit SIEMPRE, con mensaje y al login (index.php):
  *     - AJAX/JSON -> 401 con JSON {success:false,
  *       message:'Tu sesión caducó. Vuelve a iniciar sesión.',
@@ -84,13 +89,21 @@ function loginMasterNoEmpleado(): string
             loginMasterCerrarSesion();
             return '';
         }
+        // La sesión sola no basta (ver regla 3): sin la cookie
+        // noEmpleadoL, o con otro número, el login ya terminó aunque
+        // la sesión siga viva. Sin cookie, al login con mensaje.
+        $cookie = trim((string)($_COOKIE['noEmpleadoL'] ?? ''));
+        if ($cookie === '' || !ctype_digit($cookie) || $cookie !== $noEmpleado) {
+            loginMasterCerrarSesion();
+            return '';
+        }
         $_SESSION['lm_ultima_actividad'] = $ahora;
         return $noEmpleado;
     }
 
     // Fallback: la sesión PHP murió o nunca se compartió, pero el login
     // sigue vigente por su cookie persistente noEmpleadoL (Path /), que
-    // sí tiene vencimiento. La cookie sin sufijo no se acepta (ver regla 3).
+    // sí tiene vencimiento. La cookie sin sufijo no se acepta (ver regla 4).
     $desdeCookie = trim((string)($_COOKIE['noEmpleadoL'] ?? ''));
     if ($desdeCookie !== '' && ctype_digit($desdeCookie)) {
         $_SESSION['noEmpleado'] = $desdeCookie;
