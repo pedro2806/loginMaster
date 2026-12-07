@@ -324,6 +324,16 @@ if ($connTema) $connTema->close();
     <script>
     $(document).ready(function () {
         verCalendarioLogin();
+
+        // Sesión caducada: auth.php redirige aquí con ?sesion=caducada.
+        <?php if (($_GET['sesion'] ?? '') === 'caducada'): ?>
+        Swal.fire({
+            icon: 'warning',
+            title: 'Sesión caducada',
+            text: 'Tu sesión caducó. Vuelve a iniciar sesión.',
+            confirmButtonText: 'Aceptar'
+        });
+        <?php endif; ?>
         
         // ===== MODAL RECUPERAR CONTRASEÑA =====
         $('#forgotPasswordLink').on('click', function(e) {
@@ -432,7 +442,7 @@ if ($connTema) $connTema->close();
                     }
 
                     dataArray.forEach(function (data) {
-                        const expires = new Date(Date.now() + 99900000).toUTCString();
+                        const expires = new Date(Date.now() + 108000000).toUTCString(); // 30 h
                         document.cookie = `id_usuarioL=${encodeURIComponent(data.id)}; expires=${expires}; SameSite=Lax; path=/;`;
                         const nombreCompleto = (data.nombre_completo && data.nombre_completo.trim()) ? data.nombre_completo.trim() : data.nombre;
                         document.cookie = `nombredelusuarioL=${encodeURIComponent(nombreCompleto)}; expires=${expires}; SameSite=Lax; path=/;`;
