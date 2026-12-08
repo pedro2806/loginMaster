@@ -704,6 +704,14 @@ body.theme-dark .profile-card .stat-box i {
     font-size: .75rem !important;
 }
 
+/* Fila de stats (Vacaciones / Notificaciones): las dos cajitas del
+   mismo ancho (antes 7/5) y con el mismo padding, y la etiqueta en
+   una sola línea. La de vacaciones dice solo "Vacaciones" porque el
+   número de arriba ya son los días. */
+.fila-stats .stat-box p {
+    white-space: nowrap;
+}
+
 .profile-avatar {
     width: 90px;
     height: 90px;

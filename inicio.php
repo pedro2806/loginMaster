@@ -515,15 +515,15 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                 <?php endif; ?>
 
                                 <!-- Fila 2: Días Vacaciones · Notificaciones -->
-                                <div class="row no-gutters">
-                                    <div class="col-7 pr-1">
+                                <div class="row no-gutters fila-stats">
+                                    <div class="col-6 pr-1">
                                         <div class="stat-box" title="Días de vacaciones disponibles">
                                             <h6><span id="diasDisp">0</span></h6>
-                                            <p>Días Vacaciones</p>
+                                            <p>Vacaciones</p>
                                         </div>
                                     </div>
-                                    <div class="col-5 pl-1">
-                                        <div class="stat-box d-flex flex-column justify-content-center" style="padding: 0.25rem;">
+                                    <div class="col-6 pl-1">
+                                        <div class="stat-box d-flex flex-column justify-content-center">
                                             <button class="btn btn-link p-0 position-relative" type="button" id="btnNotificaciones" onclick="mostrarNotificacionesFlotantes()">
                                                 <i class="fas fa-bell fa-lg" style="color: var(--text);"></i>
                                                 <span id="badgeNotificaciones" class="position-absolute badge rounded-pill bg-danger text-light" style="top:-4px; right:-8px; font-size:.7rem;">0</span>
