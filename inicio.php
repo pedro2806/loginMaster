@@ -440,7 +440,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                 <div class="container-fluid">
                     <div class="row">
                         <!-- ========== SIDEBAR PERFIL ========== -->
-                        <div class="col-xl-3 col-md-4">
+                        <div class="col-xl-3 col-md-4 sidebar-perfil">
                             <!-- El logo bajó aquí desde el encabezado que se quitó: encabeza
                                  la columna del usuario y deja despejada la zona de pestañas.
                                  Cuál sale lo decide includes/tema.php ($logosTema); a BI el
@@ -603,7 +603,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                         </div>
 
                         <!-- ========== CONTENIDO CON TABS ========== -->
-                        <div class="col-xl-9 col-md-8 d-flex flex-column" Style="padding-left: 0px !important; background: linear-gradient(180deg, var(--marca-1) 0%, var(--marca-2) 100%) !important;">
+                        <div class="col-xl-9 col-md-8 d-flex flex-column contenido-principal" Style="padding-left: 0px !important; background: linear-gradient(180deg, var(--marca-1) 0%, var(--marca-2) 100%) !important;">
                             <ul class="nav nav-tabs nav-tabs-main" id="mainTabs" role="tablist" style="background-color: var(--marca-1) !important;">
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link active" id="tabPersonal-tab" data-toggle="tab" data-target="#tabPersonal" type="button" role="tab" title="Mi Espacio" aria-label="Mi Espacio">

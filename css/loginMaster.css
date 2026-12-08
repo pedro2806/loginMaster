@@ -665,6 +665,20 @@ body.theme-dark .profile-card .stat-box i {
     flex-shrink: 0;
 }
 
+/* Barra lateral un poco más angosta en pantalla grande (xl, 1200px+):
+   de 25% (col-xl-3) a 22%, y el contenido de 75% a 78%. En md y
+   móvil no cambia nada: ahí siguen col-md-4 / col-md-8 y apiladas. */
+@media (min-width: 1200px) {
+    .sidebar-perfil {
+        flex: 0 0 22%;
+        max-width: 22%;
+    }
+    .contenido-principal {
+        flex: 0 0 78%;
+        max-width: 78%;
+    }
+}
+
 .profile-avatar {
     width: 90px;
     height: 90px;
