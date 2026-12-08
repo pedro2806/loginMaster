@@ -465,7 +465,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                     <h6>
                                         <?php echo isset($_COOKIE['nombredelusuarioL']) ? htmlspecialchars($_COOKIE['nombredelusuarioL'], ENT_QUOTES, 'UTF-8') : 'Usuario Desconocido'; ?>
                                     </h6>
-                                    <p class="text-muted mb-1" style="font-size:0.85rem;">
+                                    <p class="text-muted mb-1" style="font-size:0.9rem;">
                                         No. Empleado: <?php echo isset($_COOKIE['noEmpleadoL']) ? htmlspecialchars($_COOKIE['noEmpleadoL']) : '0000'; ?>
                                     </p>
                                     <!-- MessbookID: identidad corta y algo mas informal. Se llena por

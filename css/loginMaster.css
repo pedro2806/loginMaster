@@ -649,12 +649,12 @@ body.theme-dark .profile-card .stat-box i {
 .profile-card .profile-info-row {
     display: flex;
     align-items: center;
-    gap: .55rem;
+    gap: .8rem;
     padding: .15rem 0;
     color: inherit;
     background: transparent;
     border: 0;
-    font-size: .88rem;
+    font-size: .9rem;
 }
 
 .profile-card .profile-info-icon {
