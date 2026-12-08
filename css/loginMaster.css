@@ -679,16 +679,26 @@ body.theme-dark .profile-card .stat-box i {
     }
 }
 
-/* La tarjeta del usuario (#info_us_card) es un .stat-box y sus reglas
-   (.profile-card .stat-box h6/i/p con !important) pisaban los tamaños
-   de la propuesta: el nombre salía a 1.15rem, el No. Empleado a
-   0.68rem y los iconos a 1.25rem. Con el id mandan estos: nombre,
-   No. Empleado, filas e iconos, todos al mismo tamaño. */
-#info_us_card h6,
-#info_us_card p,
+/* Variante C (elegida por Pedro 2026-12-08): tarjeta compacta, foto
+   chica y todo más pegado, con una jerarquía leve (nombre .95rem,
+   No. Empleado .875rem, filas .85rem). */
+#info_us_card .profile-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 2.5rem;
+}
+#info_us_card h6 {
+    font-size: .95rem !important;
+}
+#info_us_card p {
+    font-size: .875rem !important;
+}
 #info_us_card .profile-info-row,
 #info_us_card #fechaIngreso {
-    font-size: .9rem !important;
+    font-size: .85rem !important;
+}
+#info_us_card .profile-info-row {
+    gap: .625rem;
 }
 #info_us_card .profile-info-icon {
     font-size: .75rem !important;
