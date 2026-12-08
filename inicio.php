@@ -500,8 +500,7 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                         </div>
                                         <div class="profile-info-row" title="Fecha de Ingreso">
                                             <i class="fas fa-calendar-alt profile-info-icon" style="color: white !important" aria-hidden="true"></i>
-                                            <span class="sr-only">Fecha de Ingreso:</span>
-                                            <span id="fechaIngreso" class="fw-semibold">—</span>
+                                            <span class="fw-semibold">Fecha de Ingreso: <span id="fechaIngreso">—</span></span>
                                         </div>
                                     </div>
                                 </div>

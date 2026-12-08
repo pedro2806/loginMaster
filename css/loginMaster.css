@@ -686,7 +686,8 @@ body.theme-dark .profile-card .stat-box i {
    No. Empleado, filas e iconos, todos al mismo tamaño. */
 #info_us_card h6,
 #info_us_card p,
-#info_us_card .profile-info-row {
+#info_us_card .profile-info-row,
+#info_us_card #fechaIngreso {
     font-size: .9rem !important;
 }
 #info_us_card .profile-info-icon {
