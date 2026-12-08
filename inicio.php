@@ -483,20 +483,25 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                     </p>
                                     <?php endif; ?>
                                     <div class="profile-info small mb-2">
-                                        <div class="profile-info-row" title="Jefe Directo">
-                                            <i class="fas fa-sitemap profile-info-icon" style="color: white !important" aria-hidden="true"></i>&nbsp;
-                                            <span class="sr-only">Jefe Directo:</span>
-                                            <span id="lblJefe" class="fw-semibold"></span>
+                                        <div class="profile-info-row" title="Puesto">
+                                            <i class="fas fa-briefcase profile-info-icon" style="color: white !important" aria-hidden="true"></i>
+                                            <span class="sr-only">Puesto:</span>
+                                            <span id="lblPuesto" class="fw-semibold">—</span>
                                         </div>
                                         <div class="profile-info-row" title="Área">
                                             <i class="fas fa-building profile-info-icon" style="color: white !important" aria-hidden="true"></i>
                                             <span class="sr-only">Área:</span>
                                             <span id="lblArea" class="fw-semibold"></span>
                                         </div>
-                                        <div class="profile-info-row" title="Puesto">
-                                            <i class="fas fa-briefcase profile-info-icon" style="color: white !important" aria-hidden="true"></i>
-                                            <span class="sr-only">Puesto:</span>
-                                            <span id="lblPuesto" class="fw-semibold">—</span>
+                                        <div class="profile-info-row" title="Jefe Directo">
+                                            <i class="fas fa-sitemap profile-info-icon" style="color: white !important" aria-hidden="true"></i>
+                                            <span class="sr-only">Jefe Directo:</span>
+                                            <span id="lblJefe" class="fw-semibold"></span>
+                                        </div>
+                                        <div class="profile-info-row" title="Fecha de Ingreso">
+                                            <i class="fas fa-calendar-alt profile-info-icon" style="color: white !important" aria-hidden="true"></i>
+                                            <span class="sr-only">Fecha de Ingreso:</span>
+                                            <span id="fechaIngreso" class="fw-semibold">—</span>
                                         </div>
                                     </div>
                                 </div>
@@ -509,16 +514,6 @@ if (!$vistaComo && $passwordEsDefault && empty($_SESSION['avisoPwdMostrado'])) {
                                     <i class="fas fa-camera"></i> Subir fotos
                                 </button>
                                 <?php endif; ?>
-
-                                <!-- Fila 1: Fecha Ingreso (full width) -->
-                                <div class="row no-gutters">
-                                    <div class="col-12">
-                                        <div class="stat-box">
-                                            <h6 id="fechaIngreso"></h6>
-                                            <p>Fecha de Ingreso</p>
-                                        </div>
-                                    </div>
-                                </div>
 
                                 <!-- Fila 2: Días Vacaciones · Notificaciones -->
                                 <div class="row no-gutters">

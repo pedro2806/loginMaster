@@ -640,7 +640,9 @@ body.theme-dark .profile-card .stat-box i {
     padding: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
+    align-self: stretch;
+    text-align: left;
     gap: .25rem;
 }
 
@@ -656,10 +658,10 @@ body.theme-dark .profile-card .stat-box i {
 }
 
 .profile-card .profile-info-icon {
-    width: 18px;
+    width: 14px;
     text-align: center;
     color: rgba(255, 255, 255, 0.65);
-    font-size: .9rem;
+    font-size: .75rem;
     flex-shrink: 0;
 }
 
