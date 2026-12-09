@@ -61,6 +61,10 @@ if ($accion == 'Ingresar') {
             $_SESSION['nombre'] = $row['nombre'];
             $_SESSION['rol'] = $row['rol'];
             $_SESSION['noEmpleado'] = (string)$row['noEmpleado'];
+            // Un login nuevo termina cualquier "ver como" que se haya quedado en
+            // esta sesión (VC_SESION de includes/vista_como.php): logout.php no
+            // destruye la sesión, y la marca vieja no debe servirle a quien entra.
+            unset($_SESSION['vistaComo']);
 
             registrarAcceso($conn, 'exito', null, $emailValido, $row['id_usuario'], $row['usuario'], $row['noEmpleado'], 'inicio_sesion');
 
@@ -93,6 +97,7 @@ if ($accion == 'Ingresar') {
             $_SESSION['nombre'] = $row['nombre'];
             $_SESSION['rol'] = $row['rol'];
             $_SESSION['noEmpleado'] = (string)$row['noEmpleado'];
+            unset($_SESSION['vistaComo']); // ver la nota de arriba
 
             registrarAcceso($conn, 'exito', null, $emailValido, $row['id_usuario'], $row['usuario'], $row['noEmpleado'], 'inicio_sesion');
 

@@ -14,13 +14,24 @@
  * exista y sea distinta de noEmpleadoL, el modo está activo, y con ella se
  * vuelve al usuario propio.
  *
- * OJO: VC_COOKIE no va firmada, igual que noEmpleadoL. No da más de lo que ya
- * da cambiar noEmpleadoL a mano (ver project-security-issues). Sólo identifica
- * el modo y a quién regresar.
+ * Desde auth.php (dic-2026) también hay sesión PHP, y debe tener el mismo
+ * noEmpleado que la cookie noEmpleadoL. acciones_vista_como.php la cambia junto
+ * con las cookies (vcPonerSesion), al entrar y al salir.
+ *
+ * Dos fuentes para "quién está viendo de verdad", cada una para lo suyo:
+ *  - VC_COOKIE (vcActivo, vcModoActivo, vcNoEmpleadoReal): sólo para PINTAR el
+ *    letrero y APAGAR pop-ups y avisos. No va firmada, pero ponerla a mano sólo
+ *    le bloquea a uno sus propios pop-ups. Y sigue sirviendo aunque se pierda la
+ *    sesión PHP: ahí lo seguro es seguir bloqueando.
+ *  - La sesión PHP (VC_SESION, vcOrigenSesion): para DAR una identidad, o sea a
+ *    quién regresa «Volver a mi usuario» y quién puede brincar a otra persona.
+ *    Vive en el servidor, así que no se puede editar en el navegador como la
+ *    cookie.
  */
 
 const VC_DEPTOS = [27];             // BI: quien puede ver como otra persona
-const VC_COOKIE = 'vcOrigenL';      // noEmpleado real mientras dura el modo
+const VC_COOKIE = 'vcOrigenL';      // noEmpleado real mientras dura el modo (para pintar y bloquear)
+const VC_SESION = 'vistaComo';      // en $_SESSION: ['origen' => real, 'viendo' => a quién] (para dar identidad)
 
 /** El número si tiene forma de noEmpleado; si no, ''. */
 function vcNumero($valor): string {
@@ -34,7 +45,33 @@ function vcNoEmpleadoReal(): string {
     return $origen !== '' ? $origen : vcNumero($_COOKIE['noEmpleadoL'] ?? '');
 }
 
-/** ¿Está viendo como otra persona? */
+/**
+ * Quién está viendo de verdad según la sesión PHP; '' si la sesión no tiene el
+ * modo. Lo usa acciones_vista_como.php para entrar y salir. Necesita la sesión
+ * abierta (auth.php).
+ *
+ * Sólo vale si la sesión sigue en la persona que se está viendo y VC_COOKIE
+ * dice el mismo origen. logout.php borra las cookies pero no destruye la
+ * sesión: si después entra otra persona en ese navegador, login.php cambia
+ * $_SESSION['noEmpleado'] e index.php borra VC_COOKIE. Con esta revisión, la
+ * marca que quedó vieja no la regresa a la cuenta de BI; se descarta.
+ */
+function vcOrigenSesion(): string {
+    $vc = $_SESSION[VC_SESION] ?? null;
+    if (!is_array($vc)) return '';
+    $origen  = vcNumero($vc['origen'] ?? '');
+    $viendo  = vcNumero($vc['viendo'] ?? '');
+    $vigente = $origen !== '' && $viendo !== ''
+        && vcNumero($_SESSION['noEmpleado'] ?? '') === $viendo
+        && vcNumero($_COOKIE[VC_COOKIE] ?? '') === $origen;
+    if (!$vigente) {
+        unset($_SESSION[VC_SESION]);
+        return '';
+    }
+    return $origen;
+}
+
+/** ¿Está viendo como otra persona? (por la cookie: para pintar y bloquear) */
 function vcActivo(): bool {
     $origen = vcNumero($_COOKIE[VC_COOKIE] ?? '');
     return $origen !== '' && $origen !== vcNumero($_COOKIE['noEmpleadoL'] ?? '');
