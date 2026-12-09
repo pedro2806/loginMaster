@@ -4,10 +4,11 @@
  *   vcEntrar(noEmpleado) — pasa la sesión a esa persona y recarga el inicio.
  *   vcSalir()            — regresa la sesión propia y recarga el inicio.
  *
- * Los datos los da acciones_vista_como.php, que revisa el permiso y deja la
- * huella en accesos_historial. Aquí sólo se escriben las cookies, con los
- * mismos nombres, path, codificación y duración que index.php al iniciar
- * sesión. Si cambia allá, hay que cambiarlo aquí.
+ * Los datos los da acciones_vista_como.php, que revisa el permiso, deja la
+ * huella en accesos_historial y pasa la sesión PHP a la misma persona (auth.php
+ * pide que la sesión y noEmpleadoL coincidan). Aquí sólo se escriben las
+ * cookies, con los mismos nombres, path, codificación y duración que index.php
+ * al iniciar sesión. Si cambia allá, hay que cambiarlo aquí.
  *
  * Las tarjetas de Sistemas entran con los datos que salen de estas cookies
  * (inicio.php, "Asignar cookies a campos hidden"), así que también llevan a
@@ -26,7 +27,7 @@
 
     var URL_VC   = 'acciones_vista_como.php';
     var COOKIE   = 'vcOrigenL';                        // VC_COOKIE de includes/vista_como.php
-    var DURACION = 99900000;                           // ms, igual que index.php
+    var DURACION = 108000000;                          // ms = 30 h, igual que index.php
 
     // Sesión del portal (index.php). Las *BI viven en path=/Tickets.
     var SESION_L  = ['id_usuarioL', 'nombredelusuarioL', 'noEmpleadoL', 'rolL', 'correoL', 'fotoL', 'UsrKpis'];
@@ -105,9 +106,28 @@
         else alert(mensaje);
     }
 
+    /**
+     * La sesión caducó, o la sesión ya no sabe a quién regresar (se perdió, o
+     * vcOrigenL se puso a mano): al login, donde index.php avisa «Sesión
+     * caducada». Antes se limpian las sesiones de los sistemas y la marca del
+     * modo, para que nada se quede con los datos de la otra persona.
+     */
+    function alLogin(d) {
+        limpiarSistemas();
+        borrar(COOKIE, '/');
+        location.assign(d.redirect || 'index.php?sesion=caducada');
+    }
+
+    // Respuesta fallida: al login si caducó; si no, el mensaje.
+    function fallo(d) {
+        if (d.expirada) alLogin(d);
+        else avisar(d.message);
+        return false;
+    }
+
     window.vcEntrar = function (noEmpleado) {
         return pedir('entrar', { noEmpleado: noEmpleado }).then(function (d) {
-            if (!d.success) { avisar(d.message); return false; }
+            if (!d.success) return fallo(d);
             var expira = new Date(Date.now() + DURACION).toUTCString();
             limpiarSistemas();
             escribirSesion(d.sesion, expira);
@@ -122,7 +142,7 @@
 
     window.vcSalir = function () {
         return pedir('salir').then(function (d) {
-            if (!d.success) { avisar(d.message); return false; }
+            if (!d.success) return fallo(d);
             var expira = new Date(Date.now() + DURACION).toUTCString();
             limpiarSistemas();
             escribirSesion(d.sesion, expira);

@@ -6,18 +6,30 @@
  *   entrar — los datos de sesión de la persona (noEmpleado) y el número real de
  *            quien la va a ver. Funciona también si ya está viendo a alguien
  *            más: brinca de una persona a otra.
- *   salir  — los datos de sesión de quien está viendo de verdad (VC_COOKIE).
+ *   salir  — los datos de sesión de quien está viendo de verdad (el origen que
+ *            guarda la sesión PHP, vcOrigenSesion).
  *
  * Este archivo NO escribe cookies. Regresa los datos y js/vista_como.js los
  * escribe igual que index.php al iniciar sesión (mismos nombres, path,
  * codificación y duración). Así hay un solo formato de sesión.
  *
+ * Lo que SÍ cambia aquí es la sesión PHP (vcPonerSesion). auth.php (la usa
+ * inicio.php) pide que $_SESSION['noEmpleado'] y la cookie noEmpleadoL sean el
+ * mismo número; si no, da la sesión por caducada, la destruye y manda al login.
+ * Como js/vista_como.js cambia noEmpleadoL, la sesión se pasa aquí al mismo
+ * número, antes de que el JS escriba las cookies.
+ *
  * Las dos acciones son sólo para BI (vcPuedeUsar), con el noEmpleado REAL, y
  * quedan registradas en accesos_historial (accion 'vista_como' /
  * 'vista_como_fin'): quién vio a quién y cuándo.
  *
- * CREDENCIAL: las cookies noEmpleadoL y VC_COOKIE, sin firma, como el resto del
- * portal.
+ * CREDENCIAL: quién está en la sesión, con las reglas de auth.php
+ * (loginMasterNoEmpleado). Con el modo activo, quién está viendo de verdad sale
+ * de la sesión PHP (VC_SESION), no de VC_COOKIE. Si la cookie dice que hay
+ * modo y la sesión no lo sabe (se perdió la sesión, o la cookie se puso a
+ * mano), no hay forma segura de saber a quién regresar: se cierra la sesión y
+ * se manda al login. Ojo: auth.php todavía revive la sesión desde noEmpleadoL,
+ * que no va firmada (ver project-security-issues).
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -26,6 +38,10 @@ ini_set('display_errors', '0');
 ob_start();
 
 require_once __DIR__ . '/includes/vista_como.php';
+// La sesión PHP con la misma configuración que inicio.php (duración, almacén) y
+// sus mismas reglas (loginMasterNoEmpleado, abajo). No se usa
+// loginMasterRequireLogin() porque redirige con HTML; aquí se responde JSON.
+require_once __DIR__ . '/auth.php';
 
 function vcResponder(bool $success, string $message = '', array $extra = []): void {
     ob_end_clean();
@@ -72,10 +88,52 @@ function vcSesion(array $datos): array {
     return $datos;
 }
 
+/**
+ * La sesión PHP pasa a la persona de $datos (vcDatosSesion), con los mismos
+ * campos que guarda login.php al entrar, y cuenta como actividad para auth.php.
+ * Así, cuando js/vista_como.js reescriba noEmpleadoL, la sesión y la cookie
+ * dicen lo mismo y auth.php no la da por caducada.
+ *
+ * $origen = quién está viendo de verdad (al entrar o brincar): queda en
+ * VC_SESION. Sin $origen (al salir) se quita la marca del modo.
+ */
+function vcPonerSesion(array $datos, string $origen = ''): void {
+    $_SESSION['id_usuario']          = $datos['id'];
+    $_SESSION['usuario']             = $datos['usuario'];
+    $_SESSION['nombre']              = $datos['nombre'];
+    $_SESSION['rol']                 = $datos['rol'];
+    $_SESSION['noEmpleado']          = (string)$datos['noEmpleado'];
+    $_SESSION['lm_ultima_actividad'] = time();
+    if ($origen !== '') {
+        $_SESSION[VC_SESION] = ['origen' => $origen, 'viendo' => (string)$datos['noEmpleado']];
+    } else {
+        unset($_SESSION[VC_SESION]);
+    }
+}
+
+/** Sesión caducada o sin forma segura de saber a quién regresar: al login, como auth.php. */
+function vcExpirada(): void {
+    vcResponder(false, 'Tu sesión caducó. Vuelve a iniciar sesión.',
+                ['expirada' => true, 'redirect' => 'index.php?sesion=caducada']);
+}
+
 
 // ── Credencial ───────────────────────────────────────────────────────────────
-$noReal = vcNoEmpleadoReal();
-if ($noReal === '') vcResponder(false, 'Tu sesión expiró. Vuelve a iniciar sesión.', ['expirada' => true]);
+// Quién está en la sesión ahora, con las mismas reglas que inicio.php.
+$noSesion = loginMasterNoEmpleado();
+if ($noSesion === '') vcExpirada();
+
+// Quién está viendo de verdad. Fuera del modo es quien está en la sesión; con
+// el modo activo, el origen que guarda la sesión. Si VC_COOKIE dice que hay
+// modo y la sesión no lo sabe, no se le cree a la cookie: al login.
+$noReal = vcOrigenSesion();
+if ($noReal === '') {
+    if (vcActivo()) {
+        loginMasterCerrarSesion();
+        vcExpirada();
+    }
+    $noReal = $noSesion;
+}
 
 try {
     require_once __DIR__ . '/../incidencias/conn.php';
@@ -110,6 +168,7 @@ if ($accion === 'entrar') {
 
     vcRegistrar($conn, $real, $noReal, 'vista_como', 'exito', null,
                 $noReal . ' → ' . $noDestino . ' ' . $destino['nombre_completo']);
+    vcPonerSesion($destino, $noReal);
     vcResponder(true, '', ['sesion' => vcSesion($destino), 'origen' => $noReal]);
 }
 
@@ -123,6 +182,7 @@ if ($accion === 'salir') {
     }
     $noViendo = vcNumero($_COOKIE['noEmpleadoL'] ?? '');
     vcRegistrar($conn, $real, $noReal, 'vista_como_fin', 'exito', null, $noReal . ' ← ' . $noViendo);
+    vcPonerSesion($real);
     vcResponder(true, '', ['sesion' => vcSesion($real)]);
 }
 
